@@ -41,10 +41,10 @@ import { toast } from "@/hooks/use-toast";
 import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
 import { useReservations } from "@/hooks/useReservations";
 import { useResidences } from "@/hooks/useResidences";
-import { format, isWithinInterval } from "date-fns";
+import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
+import { fr } from "date-fns/locale";
 import { formatXOF } from "@/lib/currency";
 import { DateRange } from "react-day-picker";
-
 const modesPayment = [
   "Carte bancaire",
   "Virement",
@@ -56,11 +56,19 @@ const modesPayment = [
 ];
 
 export default function Finances() {
+  const now = new Date();
   const [searchEntree, setSearchEntree] = useState("");
   const [searchDepense, setSearchDepense] = useState("");
-  const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(now),
+    to: endOfMonth(now),
+  });
   const [openEntreeDialog, setOpenEntreeDialog] = useState(false);
   const [openDepenseDialog, setOpenDepenseDialog] = useState(false);
+
+  // Current month label for display
+  const currentMonthLabel = format(now, "MMMM yyyy", { locale: fr });
+  const currentMonthDisplay = currentMonthLabel.charAt(0).toUpperCase() + currentMonthLabel.slice(1);
   
   const [entreeForm, setEntreeForm] = useState({
     reservation_id: "",
@@ -178,7 +186,7 @@ export default function Finances() {
     <div className="space-y-6 animate-fade-in">
       <PageHeader 
         title="Finances" 
-        description="Suivez vos entrées et dépenses"
+        description={`Suivez vos entrées et dépenses — ${currentMonthDisplay}`}
       >
         <DateRangePicker
           dateRange={dateRange}

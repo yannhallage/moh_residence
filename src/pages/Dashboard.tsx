@@ -59,6 +59,11 @@ export default function Dashboard() {
   const { data: stats, isLoading } = useDashboardStats();
   const { data: residences } = useResidences();
 
+  // Format current month label with first letter capitalized
+  const currentMonthDisplay = stats?.currentMonthLabel 
+    ? stats.currentMonthLabel.charAt(0).toUpperCase() + stats.currentMonthLabel.slice(1)
+    : "";
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -71,7 +76,7 @@ export default function Dashboard() {
     <div className="space-y-6 animate-fade-in">
       <PageHeader 
         title="Tableau de bord" 
-        description="Vue d'ensemble de votre activité"
+        description={`Vue d'ensemble de votre activité — ${currentMonthDisplay}`}
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker

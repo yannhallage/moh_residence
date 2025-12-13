@@ -33,17 +33,24 @@ export function useDashboardStats() {
         .from("partenaires")
         .select("id, nom");
 
-      // Calculate stats
-      const totalReservations = reservations?.length || 0;
-      const confirmedReservations = reservations?.filter(r => r.statut === "Confirmée").length || 0;
-      const totalLogements = logements?.length || 0;
-      
-      // Calculate occupancy rate based on actual reservations
+      // Current month boundaries
       const now = new Date();
       const currentMonthStart = startOfMonth(now);
       const currentMonthEnd = endOfMonth(now);
       const daysInMonth = differenceInDays(currentMonthEnd, currentMonthStart) + 1;
+
+      // Filter reservations for current month (by entry date)
+      const currentMonthReservations = reservations?.filter(r => {
+        const entree = new Date(r.date_entree);
+        return isWithinInterval(entree, { start: currentMonthStart, end: currentMonthEnd });
+      }) || [];
+
+      // Calculate stats for current month
+      const totalReservations = currentMonthReservations.length;
+      const confirmedReservations = currentMonthReservations.filter(r => r.statut === "Confirmée" || r.statut === "Prolongée").length;
+      const totalLogements = logements?.length || 0;
       
+      // Calculate occupancy rate based on actual reservations for current month
       let occupiedDays = 0;
       reservations?.forEach(r => {
         if (r.statut === "Annulée") return;
@@ -61,13 +68,24 @@ export function useDashboardStats() {
       const maxOccupiedDays = totalLogements * daysInMonth;
       const occupancyRate = maxOccupiedDays > 0 ? Math.round((occupiedDays / maxOccupiedDays) * 100) : 0;
 
-      const totalRevenue = entrees?.reduce((sum, e) => sum + Number(e.montant), 0) || 0;
-      const totalExpenses = depenses?.reduce((sum, d) => sum + Number(d.montant), 0) || 0;
+      // Filter entrees and depenses for current month
+      const currentMonthEntrees = entrees?.filter(e => {
+        const eDate = new Date(e.date);
+        return isWithinInterval(eDate, { start: currentMonthStart, end: currentMonthEnd });
+      }) || [];
+
+      const currentMonthDepenses = depenses?.filter(d => {
+        const dDate = new Date(d.date);
+        return isWithinInterval(dDate, { start: currentMonthStart, end: currentMonthEnd });
+      }) || [];
+
+      const totalRevenue = currentMonthEntrees.reduce((sum, e) => sum + Number(e.montant), 0);
+      const totalExpenses = currentMonthDepenses.reduce((sum, d) => sum + Number(d.montant), 0);
       const netResult = totalRevenue - totalExpenses;
 
-      // Top partners by reservations
+      // Top partners by reservations (current month)
       const partnerStats = partenaires?.map(p => {
-        const partnerReservations = reservations?.filter(r => r.partenaire_id === p.id) || [];
+        const partnerReservations = currentMonthReservations.filter(r => r.partenaire_id === p.id);
         const ca = partnerReservations.reduce((sum, r) => sum + Number(r.montant_total), 0);
         return {
           id: p.id,
@@ -75,9 +93,9 @@ export function useDashboardStats() {
           reservations: partnerReservations.length,
           ca,
         };
-      }).sort((a, b) => b.ca - a.ca).slice(0, 3) || [];
+      }).filter(p => p.reservations > 0).sort((a, b) => b.ca - a.ca).slice(0, 3) || [];
 
-      // Recent reservations
+      // Recent reservations (most recent 5 regardless of month)
       const recentReservations = reservations?.slice(0, 5).map(r => ({
         id: r.id,
         client: r.clients?.nom || "N/A",
@@ -193,6 +211,9 @@ export function useDashboardStats() {
         };
       });
 
+      // Current month label for display
+      const currentMonthLabel = format(now, "MMMM yyyy", { locale: fr });
+
       return {
         totalReservations,
         confirmedReservations,
@@ -206,6 +227,7 @@ export function useDashboardStats() {
         occupancyData: monthlyOccupancy,
         reservationsData: monthlyReservations,
         financesData: monthlyFinances,
+        currentMonthLabel,
       };
     },
   });
