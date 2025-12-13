@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
 import { KpiCard } from "@/components/ui/kpi-card";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import {
   Dialog,
   DialogContent,
@@ -40,8 +41,9 @@ import { toast } from "@/hooks/use-toast";
 import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
 import { useReservations } from "@/hooks/useReservations";
 import { useResidences } from "@/hooks/useResidences";
-import { format } from "date-fns";
+import { format, isWithinInterval } from "date-fns";
 import { formatXOF } from "@/lib/currency";
+import { DateRange } from "react-day-picker";
 
 const modesPayment = [
   "Carte bancaire",
@@ -56,6 +58,7 @@ const modesPayment = [
 export default function Finances() {
   const [searchEntree, setSearchEntree] = useState("");
   const [searchDepense, setSearchDepense] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [openEntreeDialog, setOpenEntreeDialog] = useState(false);
   const [openDepenseDialog, setOpenDepenseDialog] = useState(false);
   
@@ -84,21 +87,41 @@ export default function Finances() {
   const createEntree = useCreateEntree();
   const createDepense = useCreateDepense();
 
-  const totalEntrees = entrees?.reduce((sum, e) => sum + Number(e.montant), 0) || 0;
-  const totalDepenses = depenses?.reduce((sum, d) => sum + Number(d.montant), 0) || 0;
+  // Filter by date range
+  const filterByDateRange = <T extends { date: string }>(items: T[] | undefined): T[] => {
+    if (!items) return [];
+    if (!dateRange?.from) return items;
+    
+    return items.filter(item => {
+      const itemDate = new Date(item.date);
+      if (dateRange.to) {
+        return isWithinInterval(itemDate, { start: dateRange.from!, end: dateRange.to });
+      }
+      return itemDate >= dateRange.from!;
+    });
+  };
+
+  const filteredEntrees = useMemo(() => {
+    const dateFiltered = filterByDateRange(entrees);
+    return dateFiltered.filter(e => {
+      const clientName = e.reservations?.clients?.nom || "";
+      const logementName = e.reservations?.logements?.nom || "";
+      return clientName.toLowerCase().includes(searchEntree.toLowerCase()) ||
+             logementName.toLowerCase().includes(searchEntree.toLowerCase());
+    });
+  }, [entrees, dateRange, searchEntree]);
+
+  const filteredDepenses = useMemo(() => {
+    const dateFiltered = filterByDateRange(depenses);
+    return dateFiltered.filter(d => 
+      d.categorie.toLowerCase().includes(searchDepense.toLowerCase()) ||
+      (d.residences?.nom?.toLowerCase().includes(searchDepense.toLowerCase()) || false)
+    );
+  }, [depenses, dateRange, searchDepense]);
+
+  const totalEntrees = filteredEntrees.reduce((sum, e) => sum + Number(e.montant), 0);
+  const totalDepenses = filteredDepenses.reduce((sum, d) => sum + Number(d.montant), 0);
   const resultatNet = totalEntrees - totalDepenses;
-
-  const filteredEntrees = entrees?.filter(e => {
-    const clientName = e.reservations?.clients?.nom || "";
-    const logementName = e.reservations?.logements?.nom || "";
-    return clientName.toLowerCase().includes(searchEntree.toLowerCase()) ||
-           logementName.toLowerCase().includes(searchEntree.toLowerCase());
-  }) || [];
-
-  const filteredDepenses = depenses?.filter(d => 
-    d.categorie.toLowerCase().includes(searchDepense.toLowerCase()) ||
-    (d.residences?.nom?.toLowerCase().includes(searchDepense.toLowerCase()) || false)
-  ) || [];
 
   const handleAddEntree = async () => {
     if (!entreeForm.montant || !entreeForm.date) {
@@ -156,7 +179,13 @@ export default function Finances() {
       <PageHeader 
         title="Finances" 
         description="Suivez vos entrées et dépenses"
-      />
+      >
+        <DateRangePicker
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          placeholder="Filtrer par période"
+        />
+      </PageHeader>
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-3">

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import {
   Dialog,
   DialogContent,
@@ -39,9 +40,10 @@ import { useReservations, useCreateReservation, useUpdateReservation, Reservatio
 import { useClients } from "@/hooks/useClients";
 import { useLogements } from "@/hooks/useLogements";
 import { usePartenaires } from "@/hooks/usePartenaires";
-import { differenceInDays, format } from "date-fns";
+import { differenceInDays, format, isWithinInterval } from "date-fns";
 import { ReservationCalendar } from "@/components/reservations/ReservationCalendar";
 import { formatXOF } from "@/lib/currency";
+import { DateRange } from "react-day-picker";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -57,6 +59,7 @@ export default function Reservations() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [logementFilter, setLogementFilter] = useState("all");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<ReservationWithDetails | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
@@ -84,13 +87,29 @@ export default function Reservations() {
   const createReservation = useCreateReservation();
   const updateReservation = useUpdateReservation();
 
-  const filteredReservations = reservations?.filter(r => {
-    const matchesSearch = (r.clients?.nom?.toLowerCase().includes(search.toLowerCase()) || false) ||
-                          (r.logements?.nom?.toLowerCase().includes(search.toLowerCase()) || false);
-    const matchesStatus = statusFilter === "all" || r.statut === statusFilter;
-    const matchesLogement = logementFilter === "all" || r.logement_id === logementFilter;
-    return matchesSearch && matchesStatus && matchesLogement;
-  }) || [];
+  const filteredReservations = useMemo(() => {
+    if (!reservations) return [];
+    
+    return reservations.filter(r => {
+      const matchesSearch = (r.clients?.nom?.toLowerCase().includes(search.toLowerCase()) || false) ||
+                            (r.logements?.nom?.toLowerCase().includes(search.toLowerCase()) || false);
+      const matchesStatus = statusFilter === "all" || r.statut === statusFilter;
+      const matchesLogement = logementFilter === "all" || r.logement_id === logementFilter;
+      
+      // Date range filter
+      let matchesDateRange = true;
+      if (dateRange?.from) {
+        const entryDate = new Date(r.date_entree);
+        if (dateRange.to) {
+          matchesDateRange = isWithinInterval(entryDate, { start: dateRange.from, end: dateRange.to });
+        } else {
+          matchesDateRange = entryDate >= dateRange.from;
+        }
+      }
+      
+      return matchesSearch && matchesStatus && matchesLogement && matchesDateRange;
+    });
+  }, [reservations, search, statusFilter, logementFilter, dateRange]);
 
   const handleCreateReservation = async () => {
     if (!reservationForm.client_id || !reservationForm.logement_id || !reservationForm.date_entree || !reservationForm.date_sortie || !reservationForm.prix_journalier) {
@@ -313,6 +332,11 @@ export default function Reservations() {
             className="pl-9"
           />
         </div>
+        <DateRangePicker
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          placeholder="Période"
+        />
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-40">
             <SelectValue placeholder="Statut" />
