@@ -410,6 +410,7 @@ export type Database = {
           id: string
           nom: string
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           adresse: string
@@ -418,6 +419,7 @@ export type Database = {
           id?: string
           nom: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           adresse?: string
@@ -426,6 +428,7 @@ export type Database = {
           id?: string
           nom?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -434,7 +437,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_residence_owner: { Args: { residence_uuid: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
