@@ -41,13 +41,16 @@ import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useCategori
 import { useReservations } from "@/hooks/useReservations";
 import { useResidences } from "@/hooks/useResidences";
 import { format } from "date-fns";
+import { formatXOF } from "@/lib/currency";
 
 const modesPayment = [
   "Carte bancaire",
   "Virement",
   "Espèces",
   "Chèque",
-  "PayPal"
+  "Mobile Money",
+  "Orange Money",
+  "Wave"
 ];
 
 export default function Finances() {
@@ -159,17 +162,17 @@ export default function Finances() {
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard
           title="Total des entrées"
-          value={`${totalEntrees.toLocaleString()} €`}
+          value={formatXOF(totalEntrees)}
           icon={ArrowUpCircle}
         />
         <KpiCard
           title="Total des dépenses"
-          value={`${totalDepenses.toLocaleString()} €`}
+          value={formatXOF(totalDepenses)}
           icon={ArrowDownCircle}
         />
         <KpiCard
           title="Résultat net"
-          value={`${resultatNet.toLocaleString()} €`}
+          value={formatXOF(resultatNet)}
           icon={Calculator}
         />
       </div>
@@ -232,7 +235,7 @@ export default function Finances() {
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="montant">Montant (€) *</Label>
+                      <Label htmlFor="montant">Montant (FCFA) *</Label>
                       <Input 
                         id="montant" 
                         type="number" 
@@ -311,7 +314,7 @@ export default function Finances() {
                 { 
                   key: "montant", 
                   header: "Montant",
-                  render: (item: EntreeWithReservation) => <span className="font-semibold text-success">{Number(item.montant).toLocaleString()} €</span>
+                  render: (item: EntreeWithReservation) => <span className="font-semibold text-success">{formatXOF(Number(item.montant))}</span>
                 },
                 { 
                   key: "mode_paiement", 
@@ -393,7 +396,7 @@ export default function Finances() {
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="montantDep">Montant (€) *</Label>
+                      <Label htmlFor="montantDep">Montant (FCFA) *</Label>
                       <Input 
                         id="montantDep" 
                         type="number" 
@@ -473,7 +476,7 @@ export default function Finances() {
                 { 
                   key: "montant", 
                   header: "Montant",
-                  render: (item: DepenseWithResidence) => <span className="font-semibold text-destructive">-{Number(item.montant).toLocaleString()} €</span>
+                  render: (item: DepenseWithResidence) => <span className="font-semibold text-destructive">-{formatXOF(Number(item.montant))}</span>
                 },
                 { 
                   key: "commentaire", 

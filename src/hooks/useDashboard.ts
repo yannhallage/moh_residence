@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { startOfMonth, endOfMonth, eachMonthOfInterval, subMonths, format, isWithinInterval, differenceInDays } from "date-fns";
+import { fr } from "date-fns/locale";
 
 export function useDashboardStats() {
   return useQuery({
@@ -8,7 +10,7 @@ export function useDashboardStats() {
       // Fetch reservations
       const { data: reservations } = await supabase
         .from("reservations")
-        .select("*, clients(nom), logements(nom)")
+        .select("*, clients(nom), logements(nom, residence_id)")
         .order("created_at", { ascending: false });
 
       // Fetch entrees (income)
@@ -35,8 +37,29 @@ export function useDashboardStats() {
       const totalReservations = reservations?.length || 0;
       const confirmedReservations = reservations?.filter(r => r.statut === "Confirmée").length || 0;
       const totalLogements = logements?.length || 0;
-      const occupiedLogements = logements?.filter(l => l.statut === "Occupé").length || 0;
-      const occupancyRate = totalLogements > 0 ? Math.round((occupiedLogements / totalLogements) * 100) : 0;
+      
+      // Calculate occupancy rate based on actual reservations
+      const now = new Date();
+      const currentMonthStart = startOfMonth(now);
+      const currentMonthEnd = endOfMonth(now);
+      const daysInMonth = differenceInDays(currentMonthEnd, currentMonthStart) + 1;
+      
+      let occupiedDays = 0;
+      reservations?.forEach(r => {
+        if (r.statut === "Annulée") return;
+        const entree = new Date(r.date_entree);
+        const sortie = new Date(r.date_sortie);
+        
+        // Check if reservation overlaps with current month
+        if (entree <= currentMonthEnd && sortie >= currentMonthStart) {
+          const overlapStart = entree < currentMonthStart ? currentMonthStart : entree;
+          const overlapEnd = sortie > currentMonthEnd ? currentMonthEnd : sortie;
+          occupiedDays += differenceInDays(overlapEnd, overlapStart);
+        }
+      });
+      
+      const maxOccupiedDays = totalLogements * daysInMonth;
+      const occupancyRate = maxOccupiedDays > 0 ? Math.round((occupiedDays / maxOccupiedDays) * 100) : 0;
 
       const totalRevenue = entrees?.reduce((sum, e) => sum + Number(e.montant), 0) || 0;
       const totalExpenses = depenses?.reduce((sum, d) => sum + Number(d.montant), 0) || 0;
@@ -64,19 +87,60 @@ export function useDashboardStats() {
         statut: r.statut,
       })) || [];
 
-      // Revenue by month (last 6 months)
-      const now = new Date();
-      const monthlyRevenue = [];
-      for (let i = 5; i >= 0; i--) {
-        const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const monthName = date.toLocaleDateString("fr-FR", { month: "short" });
+      // Revenue by month (last 12 months)
+      const last12Months = eachMonthOfInterval({
+        start: subMonths(now, 11),
+        end: now,
+      });
+
+      const monthlyRevenue = last12Months.map(monthDate => {
+        const monthStart = startOfMonth(monthDate);
+        const monthEnd = endOfMonth(monthDate);
+        const monthName = format(monthDate, "MMM", { locale: fr });
+        
         const monthEntrees = entrees?.filter(e => {
           const eDate = new Date(e.date);
-          return eDate.getMonth() === date.getMonth() && eDate.getFullYear() === date.getFullYear();
+          return isWithinInterval(eDate, { start: monthStart, end: monthEnd });
         }) || [];
+        
         const monthTotal = monthEntrees.reduce((sum, e) => sum + Number(e.montant), 0);
-        monthlyRevenue.push({ mois: monthName.charAt(0).toUpperCase() + monthName.slice(1), ca: monthTotal });
-      }
+        
+        return { 
+          mois: monthName.charAt(0).toUpperCase() + monthName.slice(1), 
+          ca: monthTotal,
+          fullDate: format(monthDate, "MMMM yyyy", { locale: fr }),
+        };
+      });
+
+      // Monthly occupancy rate (last 12 months)
+      const monthlyOccupancy = last12Months.map(monthDate => {
+        const monthStart = startOfMonth(monthDate);
+        const monthEnd = endOfMonth(monthDate);
+        const daysInThisMonth = differenceInDays(monthEnd, monthStart) + 1;
+        const monthName = format(monthDate, "MMM", { locale: fr });
+        
+        let monthOccupiedDays = 0;
+        reservations?.forEach(r => {
+          if (r.statut === "Annulée") return;
+          const entree = new Date(r.date_entree);
+          const sortie = new Date(r.date_sortie);
+          
+          if (entree <= monthEnd && sortie >= monthStart) {
+            const overlapStart = entree < monthStart ? monthStart : entree;
+            const overlapEnd = sortie > monthEnd ? monthEnd : sortie;
+            monthOccupiedDays += differenceInDays(overlapEnd, overlapStart);
+          }
+        });
+        
+        const maxDays = totalLogements * daysInThisMonth;
+        const rate = maxDays > 0 ? Math.round((monthOccupiedDays / maxDays) * 100) : 0;
+        
+        return {
+          mois: monthName.charAt(0).toUpperCase() + monthName.slice(1),
+          taux: rate,
+          fullDate: format(monthDate, "MMMM yyyy", { locale: fr }),
+        };
+      });
 
       return {
         totalReservations,
@@ -88,6 +152,7 @@ export function useDashboardStats() {
         topPartenaires: partnerStats,
         recentReservations,
         revenueData: monthlyRevenue,
+        occupancyData: monthlyOccupancy,
       };
     },
   });
