@@ -304,6 +304,7 @@ export type Database = {
           logement_id: string | null
           montant_total: number
           partenaire_id: string | null
+          prix_journalier: number
           statut: string
           updated_at: string
         }
@@ -316,6 +317,7 @@ export type Database = {
           logement_id?: string | null
           montant_total?: number
           partenaire_id?: string | null
+          prix_journalier?: number
           statut?: string
           updated_at?: string
         }
@@ -328,6 +330,7 @@ export type Database = {
           logement_id?: string | null
           montant_total?: number
           partenaire_id?: string | null
+          prix_journalier?: number
           statut?: string
           updated_at?: string
         }
