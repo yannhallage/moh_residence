@@ -23,14 +23,19 @@ import {
 import {
   AreaChart,
   Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  Line,
+  ComposedChart,
 } from "recharts";
 import { useDashboardStats } from "@/hooks/useDashboard";
 import { useResidences } from "@/hooks/useResidences";
+import { formatXOF, formatXOFShort } from "@/lib/currency";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -101,27 +106,27 @@ export default function Dashboard() {
         />
         <KpiCard
           title="Chiffre d'affaires"
-          value={`${(stats?.totalRevenue || 0).toLocaleString()} €`}
+          value={formatXOF(stats?.totalRevenue || 0)}
           icon={Wallet}
         />
         <KpiCard
           title="Dépenses totales"
-          value={`${(stats?.totalExpenses || 0).toLocaleString()} €`}
+          value={formatXOF(stats?.totalExpenses || 0)}
           icon={ArrowDownCircle}
         />
         <KpiCard
           title="Résultat net"
-          value={`${(stats?.netResult || 0).toLocaleString()} €`}
+          value={formatXOF(stats?.netResult || 0)}
           icon={Calculator}
         />
       </div>
 
-      {/* Charts and Tables Row */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* Charts Row */}
+      <div className="grid gap-6 lg:grid-cols-2">
         {/* Revenue Chart */}
-        <div className="lg:col-span-2 bg-card rounded-xl border border-border p-5">
-          <h3 className="text-base font-semibold mb-4">Évolution du chiffre d'affaires</h3>
-          <div className="h-64">
+        <div className="bg-card rounded-xl border border-border p-5">
+          <h3 className="text-base font-semibold mb-4">Évolution du chiffre d'affaires (12 mois)</h3>
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={stats?.revenueData || []}>
                 <defs>
@@ -135,16 +140,23 @@ export default function Dashboard() {
                   dataKey="mois" 
                   axisLine={false} 
                   tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 12 }}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
                 />
                 <YAxis 
                   axisLine={false} 
                   tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 12 }}
-                  tickFormatter={(value) => `${value / 1000}k`}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                  tickFormatter={(value) => formatXOFShort(value)}
+                  width={50}
                 />
                 <Tooltip 
-                  formatter={(value: number) => [`${value.toLocaleString()} €`, "Chiffre d'affaires"]}
+                  formatter={(value: number) => [formatXOF(value), "Chiffre d'affaires"]}
+                  labelFormatter={(label, payload) => {
+                    if (payload && payload[0]) {
+                      return payload[0].payload.fullDate;
+                    }
+                    return label;
+                  }}
                   contentStyle={{
                     backgroundColor: 'hsl(0, 0%, 100%)',
                     border: '1px solid hsl(214, 32%, 91%)',
@@ -165,6 +177,68 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {/* Occupancy Rate Chart */}
+        <div className="bg-card rounded-xl border border-border p-5">
+          <h3 className="text-base font-semibold mb-4">Évolution du taux d'occupation (12 mois)</h3>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={stats?.occupancyData || []}>
+                <defs>
+                  <linearGradient id="colorOccupancy" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(222, 47%, 35%)" stopOpacity={0.8}/>
+                    <stop offset="95%" stopColor="hsl(222, 47%, 35%)" stopOpacity={0.3}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
+                <XAxis 
+                  dataKey="mois" 
+                  axisLine={false} 
+                  tickLine={false}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                  tickFormatter={(value) => `${value}%`}
+                  domain={[0, 100]}
+                  width={45}
+                />
+                <Tooltip 
+                  formatter={(value: number) => [`${value}%`, "Taux d'occupation"]}
+                  labelFormatter={(label, payload) => {
+                    if (payload && payload[0]) {
+                      return payload[0].payload.fullDate;
+                    }
+                    return label;
+                  }}
+                  contentStyle={{
+                    backgroundColor: 'hsl(0, 0%, 100%)',
+                    border: '1px solid hsl(214, 32%, 91%)',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                  }}
+                />
+                <Bar 
+                  dataKey="taux" 
+                  fill="url(#colorOccupancy)"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="taux" 
+                  stroke="hsl(167, 76%, 38%)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'hsl(167, 76%, 38%)', strokeWidth: 0, r: 3 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Top Partners and Recent Reservations */}
+      <div className="grid gap-6 lg:grid-cols-3">
         {/* Top Partners */}
         <div className="bg-card rounded-xl border border-border p-5">
           <h3 className="text-base font-semibold mb-4">Top 3 partenaires</h3>
@@ -179,7 +253,7 @@ export default function Dashboard() {
                     <p className="font-medium truncate">{partner.nom}</p>
                     <p className="text-sm text-muted-foreground">{partner.reservations} réservations</p>
                   </div>
-                  <p className="font-semibold text-success">{partner.ca.toLocaleString()} €</p>
+                  <p className="font-semibold text-success text-sm">{formatXOF(partner.ca)}</p>
                 </div>
               ))
             ) : (
@@ -187,41 +261,41 @@ export default function Dashboard() {
             )}
           </div>
         </div>
-      </div>
 
-      {/* Recent Reservations */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-semibold">Réservations récentes</h3>
-          <Button variant="ghost" size="sm" className="text-muted-foreground">
-            <Filter className="h-4 w-4 mr-2" />
-            Filtrer
-          </Button>
-        </div>
-        {stats?.recentReservations && stats.recentReservations.length > 0 ? (
-          <DataTable
-            columns={[
-              { key: "client", header: "Client" },
-              { key: "logement", header: "Logement" },
-              { key: "entree", header: "Entrée" },
-              { key: "sortie", header: "Sortie" },
-              { 
-                key: "statut", 
-                header: "Statut",
-                render: (item) => (
-                  <StatusBadge variant={getStatusVariant(item.statut)}>
-                    {item.statut}
-                  </StatusBadge>
-                )
-              },
-            ]}
-            data={stats.recentReservations}
-          />
-        ) : (
-          <div className="bg-card rounded-xl border border-border p-8 text-center">
-            <p className="text-muted-foreground">Aucune réservation pour le moment</p>
+        {/* Recent Reservations */}
+        <div className="lg:col-span-2">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-base font-semibold">Réservations récentes</h3>
+            <Button variant="ghost" size="sm" className="text-muted-foreground">
+              <Filter className="h-4 w-4 mr-2" />
+              Filtrer
+            </Button>
           </div>
-        )}
+          {stats?.recentReservations && stats.recentReservations.length > 0 ? (
+            <DataTable
+              columns={[
+                { key: "client", header: "Client" },
+                { key: "logement", header: "Logement" },
+                { key: "entree", header: "Entrée" },
+                { key: "sortie", header: "Sortie" },
+                { 
+                  key: "statut", 
+                  header: "Statut",
+                  render: (item) => (
+                    <StatusBadge variant={getStatusVariant(item.statut)}>
+                      {item.statut}
+                    </StatusBadge>
+                  )
+                },
+              ]}
+              data={stats.recentReservations}
+            />
+          ) : (
+            <div className="bg-card rounded-xl border border-border p-8 text-center">
+              <p className="text-muted-foreground">Aucune réservation pour le moment</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { usePartenaires, useCreatePartenaire, PartenaireWithStats } from "@/hooks/usePartenaires";
+import { formatXOF } from "@/lib/currency";
 
 export default function Partenaires() {
   const [search, setSearch] = useState("");
@@ -141,9 +142,9 @@ export default function Partenaires() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="commission">
-                  {partenaireForm.type_commission === "pourcentage" ? "Taux de commission (%) *" : "Montant fixe (€) *"}
-                </Label>
+                  <Label htmlFor="commission">
+                    {partenaireForm.type_commission === "pourcentage" ? "Taux de commission (%) *" : "Montant fixe (FCFA) *"}
+                  </Label>
                 <Input 
                   id="commission" 
                   type="number"
@@ -180,21 +181,21 @@ export default function Partenaires() {
             <Wallet className="h-4 w-4" />
             CA généré
           </div>
-          <p className="text-2xl font-semibold">{totalCA.toLocaleString()} €</p>
+          <p className="text-xl font-semibold">{formatXOF(totalCA)}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-success mb-1">
             <CheckCircle className="h-4 w-4" />
             Commissions payées
           </div>
-          <p className="text-2xl font-semibold">{totalCommissionPayee.toLocaleString()} €</p>
+          <p className="text-xl font-semibold">{formatXOF(totalCommissionPayee)}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-warning mb-1">
             <Clock className="h-4 w-4" />
             En attente
           </div>
-          <p className="text-2xl font-semibold">{commissionEnAttente.toLocaleString()} €</p>
+          <p className="text-xl font-semibold">{formatXOF(commissionEnAttente)}</p>
         </div>
       </div>
 
@@ -236,7 +237,7 @@ export default function Partenaires() {
               render: (item: PartenaireWithStats) => (
                 <div>
                   <p className="font-medium">
-                    {item.type_commission === "pourcentage" ? `${item.taux_commission}%` : `${item.taux_commission} €`}
+                    {item.type_commission === "pourcentage" ? `${item.taux_commission}%` : formatXOF(item.taux_commission)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {item.type_commission === "pourcentage" ? "Pourcentage" : "Montant fixe"}
@@ -257,12 +258,12 @@ export default function Partenaires() {
             { 
               key: "caGenere", 
               header: "CA généré",
-              render: (item: PartenaireWithStats) => <span className="font-medium">{item.caGenere.toLocaleString()} €</span>
+              render: (item: PartenaireWithStats) => <span className="font-medium">{formatXOF(item.caGenere)}</span>
             },
             { 
               key: "commissionDue", 
               header: "Commission due",
-              render: (item: PartenaireWithStats) => <span className="font-medium">{item.commissionDue.toLocaleString()} €</span>
+              render: (item: PartenaireWithStats) => <span className="font-medium">{formatXOF(item.commissionDue)}</span>
             },
             { 
               key: "statut", 
@@ -273,7 +274,7 @@ export default function Partenaires() {
                   return <StatusBadge variant="success">Payé</StatusBadge>;
                 }
                 if (reste > 0) {
-                  return <StatusBadge variant="warning">{reste.toLocaleString()} € restant</StatusBadge>;
+                  return <StatusBadge variant="warning">{formatXOF(reste)} restant</StatusBadge>;
                 }
                 return <StatusBadge variant="default">Aucune</StatusBadge>;
               }
@@ -334,7 +335,7 @@ export default function Partenaires() {
                   <p className="text-sm font-medium">
                     {selectedPartenaire.type_commission === "pourcentage" 
                       ? `${selectedPartenaire.taux_commission}%` 
-                      : `${selectedPartenaire.taux_commission} €`}
+                      : formatXOF(selectedPartenaire.taux_commission)}
                   </p>
                 </div>
                 <div className="space-y-1">
@@ -343,7 +344,7 @@ export default function Partenaires() {
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">CA généré</p>
-                  <p className="text-sm font-medium">{selectedPartenaire.caGenere.toLocaleString()} €</p>
+                  <p className="text-sm font-medium">{formatXOF(selectedPartenaire.caGenere)}</p>
                 </div>
               </div>
 
@@ -352,16 +353,16 @@ export default function Partenaires() {
                 <div className="grid grid-cols-3 gap-3">
                   <div className="bg-secondary/50 rounded-lg p-3 text-center">
                     <p className="text-xs text-muted-foreground mb-1">Due</p>
-                    <p className="font-semibold">{selectedPartenaire.commissionDue.toLocaleString()} €</p>
+                    <p className="font-semibold text-sm">{formatXOF(selectedPartenaire.commissionDue)}</p>
                   </div>
                   <div className="bg-success/10 rounded-lg p-3 text-center">
                     <p className="text-xs text-muted-foreground mb-1">Payée</p>
-                    <p className="font-semibold text-success">{selectedPartenaire.commissionPayee.toLocaleString()} €</p>
+                    <p className="font-semibold text-success text-sm">{formatXOF(selectedPartenaire.commissionPayee)}</p>
                   </div>
                   <div className="bg-warning/10 rounded-lg p-3 text-center">
                     <p className="text-xs text-muted-foreground mb-1">Restant</p>
-                    <p className="font-semibold text-warning">
-                      {(selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee).toLocaleString()} €
+                    <p className="font-semibold text-warning text-sm">
+                      {formatXOF(selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee)}
                     </p>
                   </div>
                 </div>
