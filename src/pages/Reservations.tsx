@@ -183,7 +183,7 @@ export default function Reservations() {
       const logement = logements?.find(l => l.id === reservation.logement_id);
       
       // Generate the PDF
-      generateReservationPdf({
+      await generateReservationPdf({
         numeroFacture: facture.numero_facture,
         clientNom: reservation.clients?.nom || "Client inconnu",
         dateEntree: reservation.date_entree,
@@ -196,6 +196,7 @@ export default function Reservations() {
         entrepriseAdresse: profile?.company_address || undefined,
         entrepriseSiret: profile?.company_siret || undefined,
         conditionsGenerales: profile?.conditions_generales || undefined,
+        logoUrl: profile?.logo_url || undefined,
       });
       
       toast({
