@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Tables, TablesInsert } from "@/integrations/supabase/types";
 
 export type Residence = Tables<"residences">;
-export type ResidenceInsert = TablesInsert<"residences">;
+export type ResidenceInsert = Omit<TablesInsert<"residences">, "user_id">;
 
 export function useResidences() {
   return useQuery({
@@ -40,9 +40,13 @@ export function useCreateResidence() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (residence: ResidenceInsert) => {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("residences")
-        .insert(residence)
+        .insert({ ...residence, user_id: user.id })
         .select()
         .single();
       if (error) throw error;
