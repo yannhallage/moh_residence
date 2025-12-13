@@ -55,6 +55,7 @@ const getStatusVariant = (status: string) => {
 export default function Reservations() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [logementFilter, setLogementFilter] = useState("all");
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<ReservationWithDetails | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
@@ -77,7 +78,8 @@ export default function Reservations() {
     const matchesSearch = (r.clients?.nom?.toLowerCase().includes(search.toLowerCase()) || false) ||
                           (r.logements?.nom?.toLowerCase().includes(search.toLowerCase()) || false);
     const matchesStatus = statusFilter === "all" || r.statut === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesLogement = logementFilter === "all" || r.logement_id === logementFilter;
+    return matchesSearch && matchesStatus && matchesLogement;
   }) || [];
 
   const handleCreateReservation = async () => {
@@ -261,8 +263,8 @@ export default function Reservations() {
       </PageHeader>
 
       {/* Filters and View Toggle */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
+      <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Rechercher par client ou logement..."
@@ -281,6 +283,19 @@ export default function Reservations() {
             <SelectItem value="Reportée">Reportée</SelectItem>
             <SelectItem value="Annulée">Annulée</SelectItem>
             <SelectItem value="Prolongée">Prolongée</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={logementFilter} onValueChange={setLogementFilter}>
+          <SelectTrigger className="w-48">
+            <SelectValue placeholder="Logement" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les logements</SelectItem>
+            {logements?.map(l => (
+              <SelectItem key={l.id} value={l.id}>
+                {l.nom} ({l.residences?.nom})
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <div className="flex border border-border rounded-md overflow-hidden">
