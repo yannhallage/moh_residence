@@ -41,6 +41,7 @@ import { useLogements } from "@/hooks/useLogements";
 import { usePartenaires } from "@/hooks/usePartenaires";
 import { differenceInDays, format } from "date-fns";
 import { ReservationCalendar } from "@/components/reservations/ReservationCalendar";
+import { formatXOF } from "@/lib/currency";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -485,7 +486,7 @@ export default function Reservations() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground text-xs">Montant total</Label>
-                  <p className="font-medium">{selectedReservation.montant_total.toLocaleString("fr-FR")} €</p>
+                  <p className="font-medium">{formatXOF(selectedReservation.montant_total)}</p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground text-xs">Partenaire</Label>

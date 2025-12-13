@@ -42,6 +42,7 @@ import { toast } from "@/hooks/use-toast";
 import { useResidencesWithLogements, useCreateResidence, useDeleteResidence } from "@/hooks/useResidences";
 import { useLogements, useCreateLogement, useDeleteLogement, LogementWithResidence } from "@/hooks/useLogements";
 import { useResidences } from "@/hooks/useResidences";
+import { formatXOF } from "@/lib/currency";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -325,7 +326,7 @@ export default function Residences() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="prix">Prix par nuit (€) *</Label>
+                    <Label htmlFor="prix">Prix par nuit (FCFA) *</Label>
                     <Input 
                       id="prix" 
                       type="number" 
@@ -373,11 +374,11 @@ export default function Residences() {
                   header: "Résidence",
                   render: (item: LogementWithResidence) => item.residences?.nom || "N/A"
                 },
-                { 
-                  key: "prix_nuit", 
-                  header: "Prix/nuit",
-                  render: (item: LogementWithResidence) => <span className="font-medium">{item.prix_nuit} €</span>
-                },
+            { 
+              key: "prix_nuit", 
+              header: "Prix/nuit",
+              render: (item: LogementWithResidence) => <span className="font-medium">{formatXOF(item.prix_nuit)}</span>
+            },
                 { 
                   key: "statut", 
                   header: "Statut",
