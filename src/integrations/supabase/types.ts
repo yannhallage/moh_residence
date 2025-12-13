@@ -14,7 +14,374 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      canaux_acquisition: {
+        Row: {
+          created_at: string
+          id: string
+          nom: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nom: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
+      categories_depenses: {
+        Row: {
+          created_at: string
+          id: string
+          nom: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nom: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
+      clients: {
+        Row: {
+          canal_acquisition: string | null
+          created_at: string
+          email: string | null
+          id: string
+          nom: string
+          notes: string | null
+          telephone: string | null
+          updated_at: string
+        }
+        Insert: {
+          canal_acquisition?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          nom: string
+          notes?: string | null
+          telephone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          canal_acquisition?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          nom?: string
+          notes?: string | null
+          telephone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      depenses: {
+        Row: {
+          categorie: string
+          commentaire: string | null
+          created_at: string
+          date: string
+          id: string
+          montant: number
+          reservation_id: string | null
+          residence_id: string | null
+          type_depense: string
+        }
+        Insert: {
+          categorie: string
+          commentaire?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          montant?: number
+          reservation_id?: string | null
+          residence_id?: string | null
+          type_depense?: string
+        }
+        Update: {
+          categorie?: string
+          commentaire?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          montant?: number
+          reservation_id?: string | null
+          residence_id?: string | null
+          type_depense?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "depenses_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "depenses_residence_id_fkey"
+            columns: ["residence_id"]
+            isOneToOne: false
+            referencedRelation: "residences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entrees: {
+        Row: {
+          commentaire: string | null
+          created_at: string
+          date: string
+          id: string
+          mode_paiement: string | null
+          montant: number
+          reservation_id: string | null
+        }
+        Insert: {
+          commentaire?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          mode_paiement?: string | null
+          montant?: number
+          reservation_id?: string | null
+        }
+        Update: {
+          commentaire?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          mode_paiement?: string | null
+          montant?: number
+          reservation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entrees_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      logements: {
+        Row: {
+          created_at: string
+          id: string
+          nom: string
+          prix_nuit: number
+          residence_id: string
+          statut: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nom: string
+          prix_nuit?: number
+          residence_id: string
+          statut?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nom?: string
+          prix_nuit?: number
+          residence_id?: string
+          statut?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "logements_residence_id_fkey"
+            columns: ["residence_id"]
+            isOneToOne: false
+            referencedRelation: "residences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parametres: {
+        Row: {
+          created_at: string
+          id: string
+          taux_commission_defaut: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          taux_commission_defaut?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          taux_commission_defaut?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      partenaires: {
+        Row: {
+          contact: string | null
+          created_at: string
+          id: string
+          nom: string
+          taux_commission: number
+          type_commission: string
+          updated_at: string
+        }
+        Insert: {
+          contact?: string | null
+          created_at?: string
+          id?: string
+          nom: string
+          taux_commission?: number
+          type_commission?: string
+          updated_at?: string
+        }
+        Update: {
+          contact?: string | null
+          created_at?: string
+          id?: string
+          nom?: string
+          taux_commission?: number
+          type_commission?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          company_address: string | null
+          company_name: string | null
+          company_siret: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          company_address?: string | null
+          company_name?: string | null
+          company_siret?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          company_address?: string | null
+          company_name?: string | null
+          company_siret?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      reservations: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          date_entree: string
+          date_sortie: string
+          id: string
+          logement_id: string | null
+          montant_total: number
+          partenaire_id: string | null
+          statut: string
+          updated_at: string
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          date_entree: string
+          date_sortie: string
+          id?: string
+          logement_id?: string | null
+          montant_total?: number
+          partenaire_id?: string | null
+          statut?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          date_entree?: string
+          date_sortie?: string
+          id?: string
+          logement_id?: string | null
+          montant_total?: number
+          partenaire_id?: string | null
+          statut?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_logement_id_fkey"
+            columns: ["logement_id"]
+            isOneToOne: false
+            referencedRelation: "logements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_partenaire_id_fkey"
+            columns: ["partenaire_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      residences: {
+        Row: {
+          adresse: string
+          created_at: string
+          description: string | null
+          id: string
+          nom: string
+          updated_at: string
+        }
+        Insert: {
+          adresse: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom: string
+          updated_at?: string
+        }
+        Update: {
+          adresse?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
