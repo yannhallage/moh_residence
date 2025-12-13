@@ -451,12 +451,12 @@ export default function Parametres() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="entrepriseSiret">SIRET</Label>
+                <Label htmlFor="entrepriseSiret">RCCM</Label>
                 <Input
                   id="entrepriseSiret"
                   value={entrepriseSiret}
                   onChange={(e) => setEntrepriseSiret(e.target.value)}
-                  placeholder="Ex: 123 456 789 00012"
+                  placeholder="Ex: CI-ABJ-2024-B-12345"
                 />
               </div>
               <div className="space-y-2">
