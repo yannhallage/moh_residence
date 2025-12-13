@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Plus, 
   Search, 
@@ -29,7 +30,9 @@ import {
   RefreshCw,
   ArrowRight,
   X,
-  Loader2
+  Loader2,
+  List,
+  CalendarDays
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useReservations, useCreateReservation, useUpdateReservation, ReservationWithDetails } from "@/hooks/useReservations";
@@ -37,6 +40,7 @@ import { useClients } from "@/hooks/useClients";
 import { useLogements } from "@/hooks/useLogements";
 import { usePartenaires } from "@/hooks/usePartenaires";
 import { differenceInDays, format } from "date-fns";
+import { ReservationCalendar } from "@/components/reservations/ReservationCalendar";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -52,6 +56,8 @@ export default function Reservations() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [openDialog, setOpenDialog] = useState(false);
+  const [selectedReservation, setSelectedReservation] = useState<ReservationWithDetails | null>(null);
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [reservationForm, setReservationForm] = useState({
     client_id: "",
     logement_id: "",
@@ -116,6 +122,26 @@ export default function Reservations() {
     } catch (error) {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de mettre à jour la réservation." });
     }
+  };
+
+  const handleEventDrop = async (reservationId: string, newStart: Date, newEnd: Date) => {
+    try {
+      await updateReservation.mutateAsync({
+        id: reservationId,
+        date_entree: format(newStart, "yyyy-MM-dd"),
+        date_sortie: format(newEnd, "yyyy-MM-dd"),
+      });
+      toast({
+        title: "Réservation déplacée",
+        description: `Nouvelles dates : ${format(newStart, "dd/MM/yyyy")} - ${format(newEnd, "dd/MM/yyyy")}`,
+      });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la réservation." });
+    }
+  };
+
+  const handleEventClick = (reservation: ReservationWithDetails) => {
+    setSelectedReservation(reservation);
   };
 
   if (isLoading) {
@@ -234,7 +260,7 @@ export default function Reservations() {
         </Dialog>
       </PageHeader>
 
-      {/* Filters */}
+      {/* Filters and View Toggle */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -257,6 +283,26 @@ export default function Reservations() {
             <SelectItem value="Prolongée">Prolongée</SelectItem>
           </SelectContent>
         </Select>
+        <div className="flex border border-border rounded-md overflow-hidden">
+          <Button
+            variant={viewMode === "list" ? "default" : "ghost"}
+            size="sm"
+            className="rounded-none"
+            onClick={() => setViewMode("list")}
+          >
+            <List className="h-4 w-4 mr-1" />
+            Liste
+          </Button>
+          <Button
+            variant={viewMode === "calendar" ? "default" : "ghost"}
+            size="sm"
+            className="rounded-none"
+            onClick={() => setViewMode("calendar")}
+          >
+            <CalendarDays className="h-4 w-4 mr-1" />
+            Calendrier
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -291,8 +337,14 @@ export default function Reservations() {
         </div>
       </div>
 
-      {/* Table */}
-      {filteredReservations.length > 0 ? (
+      {/* Content View */}
+      {viewMode === "calendar" ? (
+        <ReservationCalendar
+          reservations={filteredReservations}
+          onEventDrop={handleEventDrop}
+          onEventClick={handleEventClick}
+        />
+      ) : filteredReservations.length > 0 ? (
         <DataTable
           columns={[
             { 
@@ -384,6 +436,92 @@ export default function Reservations() {
           <p className="text-sm text-muted-foreground mt-1">Créez votre première réservation pour commencer</p>
         </div>
       )}
+
+      {/* Reservation Detail Dialog */}
+      <Dialog open={!!selectedReservation} onOpenChange={() => setSelectedReservation(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Détails de la réservation</DialogTitle>
+          </DialogHeader>
+          {selectedReservation && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-muted-foreground text-xs">Client</Label>
+                  <p className="font-medium">{selectedReservation.clients?.nom || "N/A"}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Logement</Label>
+                  <p className="font-medium">{selectedReservation.logements?.nom || "N/A"}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Date d'entrée</Label>
+                  <p className="font-medium">{format(new Date(selectedReservation.date_entree), "dd/MM/yyyy")}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Date de sortie</Label>
+                  <p className="font-medium">{format(new Date(selectedReservation.date_sortie), "dd/MM/yyyy")}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Durée</Label>
+                  <p className="font-medium">
+                    {differenceInDays(new Date(selectedReservation.date_sortie), new Date(selectedReservation.date_entree))} nuits
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Montant total</Label>
+                  <p className="font-medium">{selectedReservation.montant_total.toLocaleString("fr-FR")} €</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Partenaire</Label>
+                  <p className="font-medium">{selectedReservation.partenaires?.nom || "-"}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Statut</Label>
+                  <StatusBadge variant={getStatusVariant(selectedReservation.statut)}>
+                    {selectedReservation.statut}
+                  </StatusBadge>
+                </div>
+              </div>
+              <DialogFooter className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    handleAction("prolongée", selectedReservation);
+                    setSelectedReservation(null);
+                  }}
+                  disabled={selectedReservation.statut === "Annulée"}
+                >
+                  Prolonger
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    handleAction("reportée", selectedReservation);
+                    setSelectedReservation(null);
+                  }}
+                  disabled={selectedReservation.statut === "Annulée"}
+                >
+                  Reporter
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    handleAction("annulée", selectedReservation);
+                    setSelectedReservation(null);
+                  }}
+                  disabled={selectedReservation.statut === "Annulée"}
+                >
+                  Annuler
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

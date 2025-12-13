@@ -158,3 +158,69 @@
     }
   }
 }
+
+/* FullCalendar Styles */
+.fc {
+  --fc-border-color: hsl(var(--border));
+  --fc-button-bg-color: hsl(var(--primary));
+  --fc-button-border-color: hsl(var(--primary));
+  --fc-button-hover-bg-color: hsl(var(--primary) / 0.9);
+  --fc-button-hover-border-color: hsl(var(--primary) / 0.9);
+  --fc-button-active-bg-color: hsl(var(--primary) / 0.8);
+  --fc-button-active-border-color: hsl(var(--primary) / 0.8);
+  --fc-today-bg-color: hsl(var(--accent) / 0.1);
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: hsl(var(--muted));
+  --fc-list-event-hover-bg-color: hsl(var(--accent) / 0.1);
+  font-family: inherit;
+}
+
+.fc .fc-toolbar-title {
+  @apply text-lg font-semibold text-foreground;
+}
+
+.fc .fc-button {
+  @apply rounded-md text-sm font-medium px-3 py-1.5;
+}
+
+.fc .fc-button:focus {
+  @apply ring-2 ring-ring ring-offset-2;
+  box-shadow: none;
+}
+
+.fc .fc-col-header-cell {
+  @apply py-2 text-muted-foreground font-medium text-sm;
+}
+
+.fc .fc-daygrid-day-number {
+  @apply text-sm text-foreground p-2;
+}
+
+.fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
+  @apply text-accent font-semibold;
+}
+
+.fc .fc-event {
+  @apply rounded-md text-xs font-medium px-2 py-1 cursor-grab;
+  border: none;
+}
+
+.fc .fc-event:hover {
+  @apply opacity-90;
+}
+
+.fc .fc-event-dragging {
+  @apply cursor-grabbing shadow-lg;
+}
+
+.fc .fc-daygrid-more-link {
+  @apply text-xs text-muted-foreground hover:text-foreground;
+}
+
+.fc .fc-popover {
+  @apply bg-popover border border-border rounded-lg shadow-lg;
+}
+
+.fc .fc-popover-header {
+  @apply bg-muted text-foreground font-medium px-3 py-2 rounded-t-lg;
+}
