@@ -64,6 +64,8 @@ export default function Parametres() {
   const [entrepriseNom, setEntrepriseNom] = useState("");
   const [entrepriseAdresse, setEntrepriseAdresse] = useState("");
   const [entrepriseSiret, setEntrepriseSiret] = useState("");
+  const [entrepriseEmail, setEntrepriseEmail] = useState("");
+  const [entreprisePhone, setEntreprisePhone] = useState("");
   const [conditionsGenerales, setConditionsGenerales] = useState("");
 
   // Load profile data
@@ -72,6 +74,8 @@ export default function Parametres() {
       setEntrepriseNom(profile.company_name || "");
       setEntrepriseAdresse(profile.company_address || "");
       setEntrepriseSiret(profile.company_siret || "");
+      setEntrepriseEmail(profile.company_email || "");
+      setEntreprisePhone(profile.company_phone || "");
       setConditionsGenerales(profile.conditions_generales || "");
     }
   }, [profile]);
@@ -120,6 +124,8 @@ export default function Parametres() {
         company_name: entrepriseNom,
         company_address: entrepriseAdresse,
         company_siret: entrepriseSiret,
+        company_email: entrepriseEmail,
+        company_phone: entreprisePhone,
       });
       toast({
         title: "Informations sauvegardées",
@@ -425,7 +431,7 @@ export default function Parametres() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="entrepriseNom">Nom de l'entreprise</Label>
                 <Input
@@ -451,6 +457,26 @@ export default function Parametres() {
                   value={entrepriseSiret}
                   onChange={(e) => setEntrepriseSiret(e.target.value)}
                   placeholder="Ex: 123 456 789 00012"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="entrepriseEmail">E-mail</Label>
+                <Input
+                  id="entrepriseEmail"
+                  type="email"
+                  value={entrepriseEmail}
+                  onChange={(e) => setEntrepriseEmail(e.target.value)}
+                  placeholder="Ex: contact@gestloc.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="entreprisePhone">Contact téléphonique</Label>
+                <Input
+                  id="entreprisePhone"
+                  type="tel"
+                  value={entreprisePhone}
+                  onChange={(e) => setEntreprisePhone(e.target.value)}
+                  placeholder="Ex: +225 00 00 00 00"
                 />
               </div>
             </div>

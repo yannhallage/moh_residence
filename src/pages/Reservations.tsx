@@ -44,7 +44,8 @@ import {
   FileText,
   ArrowRightFromLine,
   RotateCcw,
-  Ban
+  Ban,
+  Pencil
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useReservations, useCreateReservation, useUpdateReservation, ReservationWithDetails } from "@/hooks/useReservations";
@@ -75,7 +76,9 @@ export default function Reservations() {
   const [logementFilter, setLogementFilter] = useState("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [openDialog, setOpenDialog] = useState(false);
+  const [openEditDialog, setOpenEditDialog] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<ReservationWithDetails | null>(null);
+  const [editingReservation, setEditingReservation] = useState<ReservationWithDetails | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [reservationForm, setReservationForm] = useState({
     client_id: "",
@@ -85,13 +88,29 @@ export default function Reservations() {
     partenaire_id: "",
     prix_journalier: "",
   });
+  const [editForm, setEditForm] = useState({
+    client_id: "",
+    logement_id: "",
+    date_entree: "",
+    date_sortie: "",
+    partenaire_id: "",
+    prix_journalier: "",
+  });
 
-  // Calculate duration and total amount
+  // Calculate duration and total amount for new reservation
   const dureeReservation = reservationForm.date_entree && reservationForm.date_sortie
     ? differenceInDays(new Date(reservationForm.date_sortie), new Date(reservationForm.date_entree))
     : 0;
   const montantTotalCalcule = dureeReservation > 0 && reservationForm.prix_journalier
     ? dureeReservation * parseFloat(reservationForm.prix_journalier)
+    : 0;
+
+  // Calculate duration and total amount for edit form
+  const dureeEdit = editForm.date_entree && editForm.date_sortie
+    ? differenceInDays(new Date(editForm.date_sortie), new Date(editForm.date_entree))
+    : 0;
+  const montantTotalEdit = dureeEdit > 0 && editForm.prix_journalier
+    ? dureeEdit * parseFloat(editForm.prix_journalier)
     : 0;
 
   const { data: reservations, isLoading } = useReservations();
@@ -154,6 +173,52 @@ export default function Reservations() {
       setReservationForm({ client_id: "", logement_id: "", date_entree: "", date_sortie: "", partenaire_id: "", prix_journalier: "" });
     } catch (error) {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de créer la réservation." });
+    }
+  };
+
+  const handleOpenEdit = (reservation: ReservationWithDetails) => {
+    setEditingReservation(reservation);
+    setEditForm({
+      client_id: reservation.client_id || "",
+      logement_id: reservation.logement_id || "",
+      date_entree: reservation.date_entree,
+      date_sortie: reservation.date_sortie,
+      partenaire_id: reservation.partenaire_id || "",
+      prix_journalier: String(reservation.prix_journalier || 0),
+    });
+    setOpenEditDialog(true);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingReservation) return;
+    
+    if (!editForm.client_id || !editForm.logement_id || !editForm.date_entree || !editForm.date_sortie || !editForm.prix_journalier) {
+      toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir tous les champs obligatoires." });
+      return;
+    }
+
+    const prixJournalier = parseFloat(editForm.prix_journalier);
+    if (isNaN(prixJournalier) || prixJournalier <= 0) {
+      toast({ variant: "destructive", title: "Erreur", description: "Le prix journalier doit être un nombre positif." });
+      return;
+    }
+
+    try {
+      await updateReservation.mutateAsync({
+        id: editingReservation.id,
+        client_id: editForm.client_id,
+        logement_id: editForm.logement_id,
+        date_entree: editForm.date_entree,
+        date_sortie: editForm.date_sortie,
+        partenaire_id: editForm.partenaire_id || null,
+        montant_total: montantTotalEdit,
+        prix_journalier: prixJournalier,
+      });
+      toast({ title: "Réservation modifiée", description: "La réservation et l'entrée financière ont été mises à jour." });
+      setOpenEditDialog(false);
+      setEditingReservation(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de modifier la réservation." });
     }
   };
 
@@ -545,6 +610,13 @@ export default function Reservations() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem 
+                        onClick={() => handleOpenEdit(item)}
+                        disabled={item.statut === "Annulée"}
+                      >
+                        <Pencil className="h-4 w-4 mr-2" />
+                        Modifier
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
                         onClick={() => handleGeneratePdf(item)}
                         disabled={createFacture.isPending}
                       >
@@ -685,6 +757,124 @@ export default function Reservations() {
               </DialogFooter>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Reservation Dialog */}
+      <Dialog open={openEditDialog} onOpenChange={setOpenEditDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Modifier la réservation</DialogTitle>
+            <DialogDescription>
+              Modifiez les informations de la réservation. L'entrée financière associée sera automatiquement mise à jour.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Client *</Label>
+              <Select 
+                value={editForm.client_id}
+                onValueChange={(value) => setEditForm({ ...editForm, client_id: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionner un client" />
+                </SelectTrigger>
+                <SelectContent>
+                  {clients?.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.nom}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Logement *</Label>
+              <Select 
+                value={editForm.logement_id}
+                onValueChange={(value) => setEditForm({ ...editForm, logement_id: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionner un logement" />
+                </SelectTrigger>
+                <SelectContent>
+                  {logements?.map(l => (
+                    <SelectItem key={l.id} value={l.id}>{l.nom} ({l.residences?.nom})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit_entree">Date d'entrée *</Label>
+                <Input 
+                  id="edit_entree" 
+                  type="date"
+                  value={editForm.date_entree}
+                  onChange={(e) => setEditForm({ ...editForm, date_entree: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit_sortie">Date de sortie *</Label>
+                <Input 
+                  id="edit_sortie" 
+                  type="date"
+                  value={editForm.date_sortie}
+                  onChange={(e) => setEditForm({ ...editForm, date_sortie: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Partenaire (optionnel)</Label>
+              <Select 
+                value={editForm.partenaire_id}
+                onValueChange={(value) => setEditForm({ ...editForm, partenaire_id: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionner un partenaire" />
+                </SelectTrigger>
+                <SelectContent>
+                  {partenaires?.map(p => (
+                    <SelectItem key={p.id} value={p.id}>{p.nom}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit_prix_journalier">Prix journalier (FCFA) *</Label>
+              <Input 
+                id="edit_prix_journalier" 
+                type="number"
+                min="0"
+                placeholder="Ex: 25000"
+                value={editForm.prix_journalier}
+                onChange={(e) => setEditForm({ ...editForm, prix_journalier: e.target.value })}
+              />
+            </div>
+            {dureeEdit > 0 && editForm.prix_journalier && (
+              <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Durée du séjour</span>
+                  <span className="font-medium">{dureeEdit} nuits</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Prix journalier</span>
+                  <span className="font-medium">{formatXOF(parseFloat(editForm.prix_journalier))}</span>
+                </div>
+                <div className="border-t border-border pt-2 flex justify-between">
+                  <span className="font-medium">Montant total</span>
+                  <span className="font-bold text-primary">{formatXOF(montantTotalEdit)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpenEditDialog(false)}>
+              Annuler
+            </Button>
+            <Button onClick={handleSaveEdit} disabled={updateReservation.isPending}>
+              {updateReservation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Enregistrer
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

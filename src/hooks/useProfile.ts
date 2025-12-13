@@ -9,6 +9,8 @@ export interface Profile {
   company_name: string | null;
   company_address: string | null;
   company_siret: string | null;
+  company_email: string | null;
+  company_phone: string | null;
   conditions_generales: string | null;
   logo_url: string | null;
   created_at: string;
