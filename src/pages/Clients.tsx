@@ -28,10 +28,29 @@ import {
   Phone,
   Calendar,
   Wallet,
-  Loader2
+  Loader2,
+  Pencil,
+  Trash2,
+  MoreHorizontal
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
-import { useClients, useCreateClient, ClientWithStats } from "@/hooks/useClients";
+import { useClients, useCreateClient, useUpdateClient, useDeleteClient, ClientWithStats } from "@/hooks/useClients";
 import { useCanauxAcquisition } from "@/hooks/useFinances";
 import { formatXOF } from "@/lib/currency";
 
@@ -39,12 +58,19 @@ export default function Clients() {
   const [search, setSearch] = useState("");
   const [canalFilter, setCanalFilter] = useState("all");
   const [openDialog, setOpenDialog] = useState(false);
+  const [editDialog, setEditDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(false);
   const [selectedClient, setSelectedClient] = useState<ClientWithStats | null>(null);
+  const [clientToEdit, setClientToEdit] = useState<ClientWithStats | null>(null);
+  const [clientToDelete, setClientToDelete] = useState<ClientWithStats | null>(null);
   const [clientForm, setClientForm] = useState({ nom: "", telephone: "", email: "", canal_acquisition: "", notes: "" });
+  const [editForm, setEditForm] = useState({ nom: "", telephone: "", email: "", canal_acquisition: "", notes: "" });
 
   const { data: clients, isLoading } = useClients();
   const { data: canaux } = useCanauxAcquisition();
   const createClient = useCreateClient();
+  const updateClient = useUpdateClient();
+  const deleteClient = useDeleteClient();
 
   const filteredClients = clients?.filter(c => {
     const matchesSearch = c.nom.toLowerCase().includes(search.toLowerCase()) ||
@@ -66,6 +92,45 @@ export default function Clients() {
       setClientForm({ nom: "", telephone: "", email: "", canal_acquisition: "", notes: "" });
     } catch (error) {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter le client." });
+    }
+  };
+
+  const handleEditClient = (client: ClientWithStats) => {
+    setClientToEdit(client);
+    setEditForm({
+      nom: client.nom,
+      telephone: client.telephone || "",
+      email: client.email || "",
+      canal_acquisition: client.canal_acquisition || "",
+      notes: client.notes || "",
+    });
+    setEditDialog(true);
+  };
+
+  const handleUpdateClient = async () => {
+    if (!clientToEdit || !editForm.nom) {
+      toast({ variant: "destructive", title: "Erreur", description: "Le nom est obligatoire." });
+      return;
+    }
+    try {
+      await updateClient.mutateAsync({ id: clientToEdit.id, ...editForm });
+      toast({ title: "Client modifié", description: "Les informations ont été mises à jour." });
+      setEditDialog(false);
+      setClientToEdit(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de modifier le client." });
+    }
+  };
+
+  const handleDeleteClient = async () => {
+    if (!clientToDelete) return;
+    try {
+      await deleteClient.mutateAsync(clientToDelete.id);
+      toast({ title: "Client supprimé", description: "Le client a été supprimé avec succès." });
+      setDeleteDialog(false);
+      setClientToDelete(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de supprimer le client." });
     }
   };
 
@@ -280,6 +345,32 @@ export default function Clients() {
                 </span>
               )
             },
+            {
+              key: "actions",
+              header: "Actions",
+              render: (item: ClientWithStats) => (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" onClick={(e) => e.stopPropagation()}>
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditClient(item); }}>
+                      <Pencil className="h-4 w-4 mr-2" />
+                      Modifier
+                    </DropdownMenuItem>
+                    <DropdownMenuItem 
+                      className="text-destructive" 
+                      onClick={(e) => { e.stopPropagation(); setClientToDelete(item); setDeleteDialog(true); }}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Supprimer
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )
+            },
           ]}
           data={filteredClients}
           onRowClick={(client) => setSelectedClient(client)}
@@ -356,6 +447,103 @@ export default function Clients() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Client Dialog */}
+      <Dialog open={editDialog} onOpenChange={setEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier le client</DialogTitle>
+            <DialogDescription>
+              Modifiez les informations du client.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-nom">Nom complet *</Label>
+              <Input 
+                id="edit-nom" 
+                placeholder="Prénom Nom"
+                value={editForm.nom}
+                onChange={(e) => setEditForm({ ...editForm, nom: e.target.value })}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-telephone">Téléphone</Label>
+                <Input 
+                  id="edit-telephone" 
+                  placeholder="06 XX XX XX XX"
+                  value={editForm.telephone}
+                  onChange={(e) => setEditForm({ ...editForm, telephone: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-email">Email</Label>
+                <Input 
+                  id="edit-email" 
+                  type="email" 
+                  placeholder="email@exemple.com"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Canal d'acquisition</Label>
+              <Select 
+                value={editForm.canal_acquisition}
+                onValueChange={(value) => setEditForm({ ...editForm, canal_acquisition: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Comment ce client vous a trouvé ?" />
+                </SelectTrigger>
+                <SelectContent>
+                  {canaux?.map(canal => (
+                    <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-notes">Notes internes</Label>
+              <Textarea 
+                id="edit-notes" 
+                placeholder="Préférences, remarques particulières..."
+                value={editForm.notes}
+                onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialog(false)}>
+              Annuler
+            </Button>
+            <Button onClick={handleUpdateClient} disabled={updateClient.isPending}>
+              {updateClient.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialog} onOpenChange={setDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce client ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Cette action est irréversible. Le client "{clientToDelete?.nom}" sera définitivement supprimé.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteClient} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deleteClient.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
