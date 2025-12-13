@@ -74,7 +74,7 @@ export async function generateReservationPdf(data: ReservationPdfData): Promise<
     doc.text(data.entrepriseAdresse, companyX, headerY + 7);
   }
   if (data.entrepriseSiret) {
-    doc.text(`SIRET: ${data.entrepriseSiret}`, companyX, headerY + 13);
+    doc.text(`RCCM: ${data.entrepriseSiret}`, companyX, headerY + 13);
   }
   
   // Invoice number and date
