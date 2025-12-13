@@ -19,16 +19,19 @@ export type Database = {
           created_at: string
           id: string
           nom: string
+          user_id: string | null
         }
         Insert: {
           created_at?: string
           id?: string
           nom: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           nom?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -37,16 +40,19 @@ export type Database = {
           created_at: string
           id: string
           nom: string
+          user_id: string | null
         }
         Insert: {
           created_at?: string
           id?: string
           nom: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           nom?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -60,6 +66,7 @@ export type Database = {
           notes: string | null
           telephone: string | null
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           canal_acquisition?: string | null
@@ -70,6 +77,7 @@ export type Database = {
           notes?: string | null
           telephone?: string | null
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           canal_acquisition?: string | null
@@ -80,6 +88,7 @@ export type Database = {
           notes?: string | null
           telephone?: string | null
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -94,6 +103,7 @@ export type Database = {
           reservation_id: string | null
           residence_id: string | null
           type_depense: string
+          user_id: string | null
         }
         Insert: {
           categorie: string
@@ -105,6 +115,7 @@ export type Database = {
           reservation_id?: string | null
           residence_id?: string | null
           type_depense?: string
+          user_id?: string | null
         }
         Update: {
           categorie?: string
@@ -116,6 +127,7 @@ export type Database = {
           reservation_id?: string | null
           residence_id?: string | null
           type_depense?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -143,6 +155,7 @@ export type Database = {
           mode_paiement: string | null
           montant: number
           reservation_id: string | null
+          user_id: string | null
         }
         Insert: {
           commentaire?: string | null
@@ -152,6 +165,7 @@ export type Database = {
           mode_paiement?: string | null
           montant?: number
           reservation_id?: string | null
+          user_id?: string | null
         }
         Update: {
           commentaire?: string | null
@@ -161,6 +175,7 @@ export type Database = {
           mode_paiement?: string | null
           montant?: number
           reservation_id?: string | null
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -179,6 +194,7 @@ export type Database = {
           id: string
           numero_facture: number
           reservation_id: string | null
+          user_id: string | null
         }
         Insert: {
           created_at?: string
@@ -186,6 +202,7 @@ export type Database = {
           id?: string
           numero_facture?: number
           reservation_id?: string | null
+          user_id?: string | null
         }
         Update: {
           created_at?: string
@@ -193,6 +210,7 @@ export type Database = {
           id?: string
           numero_facture?: number
           reservation_id?: string | null
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -248,18 +266,21 @@ export type Database = {
           id: string
           taux_commission_defaut: number
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           created_at?: string
           id?: string
           taux_commission_defaut?: number
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           taux_commission_defaut?: number
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -272,6 +293,7 @@ export type Database = {
           taux_commission: number
           type_commission: string
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           contact?: string | null
@@ -281,6 +303,7 @@ export type Database = {
           taux_commission?: number
           type_commission?: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           contact?: string | null
@@ -290,6 +313,7 @@ export type Database = {
           taux_commission?: number
           type_commission?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -351,6 +375,7 @@ export type Database = {
           prix_journalier: number
           statut: string
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           client_id?: string | null
@@ -364,6 +389,7 @@ export type Database = {
           prix_journalier?: number
           statut?: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           client_id?: string | null
@@ -377,6 +403,7 @@ export type Database = {
           prix_journalier?: number
           statut?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: [
           {

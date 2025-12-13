@@ -7,6 +7,7 @@ export interface Facture {
   reservation_id: string | null;
   date_emission: string;
   created_at: string;
+  user_id: string | null;
 }
 
 export interface FactureWithDetails extends Facture {
@@ -42,9 +43,13 @@ export function useCreateFacture() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (reservation_id: string) => {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("factures")
-        .insert({ reservation_id })
+        .insert({ reservation_id, user_id: user.id })
         .select()
         .single();
       if (error) throw error;

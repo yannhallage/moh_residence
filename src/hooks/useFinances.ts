@@ -3,9 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Tables, TablesInsert } from "@/integrations/supabase/types";
 
 export type Entree = Tables<"entrees">;
-export type EntreeInsert = TablesInsert<"entrees">;
+export type EntreeInsert = Omit<TablesInsert<"entrees">, "user_id">;
 export type Depense = Tables<"depenses">;
-export type DepenseInsert = TablesInsert<"depenses">;
+export type DepenseInsert = Omit<TablesInsert<"depenses">, "user_id">;
 
 export type EntreeWithReservation = Entree & {
   reservations: {
@@ -59,9 +59,13 @@ export function useCreateEntree() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (entree: EntreeInsert) => {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("entrees")
-        .insert(entree)
+        .insert({ ...entree, user_id: user.id })
         .select()
         .single();
       if (error) throw error;
@@ -77,9 +81,13 @@ export function useCreateDepense() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (depense: DepenseInsert) => {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("depenses")
-        .insert(depense)
+        .insert({ ...depense, user_id: user.id })
         .select()
         .single();
       if (error) throw error;
