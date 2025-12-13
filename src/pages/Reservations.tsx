@@ -428,22 +428,34 @@ export default function Reservations() {
               header: "Durée",
               render: (item: ReservationWithDetails) => {
                 const duree = differenceInDays(new Date(item.date_sortie), new Date(item.date_entree));
-                return <span>{duree} nuits</span>;
+                return `${duree} nuit${duree > 1 ? 's' : ''}`;
               }
             },
             { 
-              key: "partenaire", 
-              header: "Partenaire",
-              render: (item: ReservationWithDetails) => item.partenaires?.nom || "-"
+              key: "prix_journalier", 
+              header: "Prix/nuit",
+              render: (item: ReservationWithDetails) => formatXOF(item.prix_journalier || 0)
+            },
+            { 
+              key: "montant_total", 
+              header: "Montant total",
+              render: (item: ReservationWithDetails) => (
+                <span className="font-medium text-primary">{formatXOF(item.montant_total || 0)}</span>
+              )
             },
             { 
               key: "statut", 
               header: "Statut",
               render: (item: ReservationWithDetails) => (
-                <StatusBadge variant={getStatusVariant(item.statut)}>
+                <StatusBadge variant={getStatusVariant(item.statut) as any}>
                   {item.statut}
                 </StatusBadge>
               )
+            },
+            { 
+              key: "partenaire", 
+              header: "Partenaire",
+              render: (item: ReservationWithDetails) => item.partenaires?.nom || "-"
             },
             {
               key: "actions",
