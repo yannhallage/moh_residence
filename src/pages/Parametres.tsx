@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Card,
   CardContent,
@@ -17,10 +18,12 @@ import {
   Percent,
   FolderOpen,
   Radio,
-  Settings2
+  FileText,
+  Loader2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { useProfile, useUpdateProfile } from "@/hooks/useProfile";
 
 // Mock data
 const categoriesDepenses = [
@@ -44,14 +47,28 @@ const canauxAcquisition = [
 ];
 
 export default function Parametres() {
+  const { data: profile, isLoading } = useProfile();
+  const updateProfile = useUpdateProfile();
+  
   const [categories, setCategories] = useState(categoriesDepenses);
   const [canaux, setCanaux] = useState(canauxAcquisition);
   const [newCategory, setNewCategory] = useState("");
   const [newCanal, setNewCanal] = useState("");
   const [tauxCommission, setTauxCommission] = useState("15");
-  const [entrepriseNom, setEntrepriseNom] = useState("GestLoc SAS");
-  const [entrepriseAdresse, setEntrepriseAdresse] = useState("123 Avenue des Champs-Élysées, 75008 Paris");
-  const [entrepriseSiret, setEntrepriseSiret] = useState("123 456 789 00012");
+  const [entrepriseNom, setEntrepriseNom] = useState("");
+  const [entrepriseAdresse, setEntrepriseAdresse] = useState("");
+  const [entrepriseSiret, setEntrepriseSiret] = useState("");
+  const [conditionsGenerales, setConditionsGenerales] = useState("");
+
+  // Load profile data
+  useEffect(() => {
+    if (profile) {
+      setEntrepriseNom(profile.company_name || "");
+      setEntrepriseAdresse(profile.company_address || "");
+      setEntrepriseSiret(profile.company_siret || "");
+      setConditionsGenerales(profile.conditions_generales || "");
+    }
+  }, [profile]);
 
   const handleAddCategory = () => {
     if (newCategory.trim() && !categories.includes(newCategory.trim())) {
@@ -91,12 +108,51 @@ export default function Parametres() {
     });
   };
 
-  const handleSaveEntreprise = () => {
-    toast({
-      title: "Informations sauvegardées",
-      description: "Les informations de l'entreprise ont été mises à jour.",
-    });
+  const handleSaveEntreprise = async () => {
+    try {
+      await updateProfile.mutateAsync({
+        company_name: entrepriseNom,
+        company_address: entrepriseAdresse,
+        company_siret: entrepriseSiret,
+      });
+      toast({
+        title: "Informations sauvegardées",
+        description: "Les informations de l'entreprise ont été mises à jour.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de sauvegarder les informations.",
+      });
+    }
   };
+
+  const handleSaveConditions = async () => {
+    try {
+      await updateProfile.mutateAsync({
+        conditions_generales: conditionsGenerales,
+      });
+      toast({
+        title: "Conditions générales sauvegardées",
+        description: "Les conditions générales ont été mises à jour.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de sauvegarder les conditions générales.",
+      });
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -222,7 +278,7 @@ export default function Parametres() {
               <CardTitle className="text-lg">Informations de l'entreprise</CardTitle>
             </div>
             <CardDescription>
-              Vos coordonnées professionnelles.
+              Vos coordonnées professionnelles (apparaissent sur les bons de réservation).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -232,6 +288,7 @@ export default function Parametres() {
                 id="entrepriseNom"
                 value={entrepriseNom}
                 onChange={(e) => setEntrepriseNom(e.target.value)}
+                placeholder="Ex: GestLoc SAS"
               />
             </div>
             <div className="space-y-2">
@@ -240,6 +297,7 @@ export default function Parametres() {
                 id="entrepriseAdresse"
                 value={entrepriseAdresse}
                 onChange={(e) => setEntrepriseAdresse(e.target.value)}
+                placeholder="Ex: 123 Avenue des Champs-Élysées, 75008 Paris"
               />
             </div>
             <div className="space-y-2">
@@ -248,10 +306,44 @@ export default function Parametres() {
                 id="entrepriseSiret"
                 value={entrepriseSiret}
                 onChange={(e) => setEntrepriseSiret(e.target.value)}
+                placeholder="Ex: 123 456 789 00012"
               />
             </div>
-            <Button onClick={handleSaveEntreprise}>
+            <Button onClick={handleSaveEntreprise} disabled={updateProfile.isPending}>
+              {updateProfile.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               Sauvegarder
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Conditions générales */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-lg">Conditions générales</CardTitle>
+            </div>
+            <CardDescription>
+              Rédigez les conditions générales qui apparaîtront sur les bons de réservation.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Textarea
+              value={conditionsGenerales}
+              onChange={(e) => setConditionsGenerales(e.target.value)}
+              placeholder="Saisissez vos conditions générales de réservation ici...
+
+Exemple:
+- Le paiement doit être effectué à l'arrivée.
+- Toute annulation doit être signalée 48h à l'avance.
+- Le logement doit être rendu dans l'état où il a été trouvé.
+- Les animaux ne sont pas acceptés sauf accord préalable."
+              rows={8}
+              className="resize-none"
+            />
+            <Button onClick={handleSaveConditions} disabled={updateProfile.isPending}>
+              {updateProfile.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              Sauvegarder les conditions
             </Button>
           </CardContent>
         </Card>

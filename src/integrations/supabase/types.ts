@@ -172,6 +172,38 @@ export type Database = {
           },
         ]
       }
+      factures: {
+        Row: {
+          created_at: string
+          date_emission: string
+          id: string
+          numero_facture: number
+          reservation_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          date_emission?: string
+          id?: string
+          numero_facture?: number
+          reservation_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          date_emission?: string
+          id?: string
+          numero_facture?: number
+          reservation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "factures_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       logements: {
         Row: {
           created_at: string
@@ -266,6 +298,7 @@ export type Database = {
           company_address: string | null
           company_name: string | null
           company_siret: string | null
+          conditions_generales: string | null
           created_at: string
           full_name: string | null
           id: string
@@ -276,6 +309,7 @@ export type Database = {
           company_address?: string | null
           company_name?: string | null
           company_siret?: string | null
+          conditions_generales?: string | null
           created_at?: string
           full_name?: string | null
           id?: string
@@ -286,6 +320,7 @@ export type Database = {
           company_address?: string | null
           company_name?: string | null
           company_siret?: string | null
+          conditions_generales?: string | null
           created_at?: string
           full_name?: string | null
           id?: string

@@ -22,7 +22,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { 
   Plus, 
   Search, 
@@ -33,16 +39,24 @@ import {
   X,
   Loader2,
   List,
-  CalendarDays
+  CalendarDays,
+  MoreHorizontal,
+  FileText,
+  ArrowRightFromLine,
+  RotateCcw,
+  Ban
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useReservations, useCreateReservation, useUpdateReservation, ReservationWithDetails } from "@/hooks/useReservations";
 import { useClients } from "@/hooks/useClients";
 import { useLogements } from "@/hooks/useLogements";
 import { usePartenaires } from "@/hooks/usePartenaires";
+import { useCreateFacture } from "@/hooks/useFactures";
+import { useProfile } from "@/hooks/useProfile";
 import { differenceInDays, format, isWithinInterval } from "date-fns";
 import { ReservationCalendar } from "@/components/reservations/ReservationCalendar";
 import { formatXOF } from "@/lib/currency";
+import { generateReservationPdf } from "@/lib/generateReservationPdf";
 import { DateRange } from "react-day-picker";
 
 const getStatusVariant = (status: string) => {
@@ -84,8 +98,10 @@ export default function Reservations() {
   const { data: clients } = useClients();
   const { data: logements } = useLogements();
   const { data: partenaires } = usePartenaires();
+  const { data: profile } = useProfile();
   const createReservation = useCreateReservation();
   const updateReservation = useUpdateReservation();
+  const createFacture = useCreateFacture();
 
   const filteredReservations = useMemo(() => {
     if (!reservations) return [];
@@ -155,6 +171,39 @@ export default function Reservations() {
       });
     } catch (error) {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de mettre à jour la réservation." });
+    }
+  };
+
+  const handleGeneratePdf = async (reservation: ReservationWithDetails) => {
+    try {
+      // Create a new invoice number
+      const facture = await createFacture.mutateAsync(reservation.id);
+      
+      // Find the logement to get residence info
+      const logement = logements?.find(l => l.id === reservation.logement_id);
+      
+      // Generate the PDF
+      generateReservationPdf({
+        numeroFacture: facture.numero_facture,
+        clientNom: reservation.clients?.nom || "Client inconnu",
+        dateEntree: reservation.date_entree,
+        dateSortie: reservation.date_sortie,
+        prixJournalier: reservation.prix_journalier || 0,
+        montantTotal: reservation.montant_total || 0,
+        logementNom: reservation.logements?.nom || "Logement inconnu",
+        residenceNom: logement?.residences?.nom,
+        entrepriseNom: profile?.company_name || undefined,
+        entrepriseAdresse: profile?.company_address || undefined,
+        entrepriseSiret: profile?.company_siret || undefined,
+        conditionsGenerales: profile?.conditions_generales || undefined,
+      });
+      
+      toast({
+        title: "Bon de réservation généré",
+        description: `Le bon N° ${String(facture.numero_facture).padStart(6, "0")} a été téléchargé.`,
+      });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de générer le bon de réservation." });
     }
   };
 
@@ -483,37 +532,50 @@ export default function Reservations() {
             },
             {
               key: "actions",
-              header: "",
+              header: "Actions",
               className: "text-right",
               render: (item: ReservationWithDetails) => (
-                <div className="flex justify-end gap-1">
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="h-8 text-xs"
-                    onClick={() => handleAction("prolongée", item)}
-                    disabled={item.statut === "Annulée"}
-                  >
-                    Prolonger
-                  </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="h-8 text-xs"
-                    onClick={() => handleAction("reportée", item)}
-                    disabled={item.statut === "Annulée"}
-                  >
-                    Reporter
-                  </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="h-8 text-xs text-destructive hover:text-destructive"
-                    onClick={() => handleAction("annulée", item)}
-                    disabled={item.statut === "Annulée"}
-                  >
-                    Annuler
-                  </Button>
+                <div className="flex justify-end">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem 
+                        onClick={() => handleGeneratePdf(item)}
+                        disabled={createFacture.isPending}
+                      >
+                        <FileText className="h-4 w-4 mr-2" />
+                        Générer bon de réservation
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem 
+                        onClick={() => handleAction("prolongée", item)}
+                        disabled={item.statut === "Annulée"}
+                      >
+                        <ArrowRightFromLine className="h-4 w-4 mr-2" />
+                        Prolonger
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => handleAction("reportée", item)}
+                        disabled={item.statut === "Annulée"}
+                      >
+                        <RotateCcw className="h-4 w-4 mr-2" />
+                        Reporter
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem 
+                        onClick={() => handleAction("annulée", item)}
+                        disabled={item.statut === "Annulée"}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        <Ban className="h-4 w-4 mr-2" />
+                        Annuler
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               )
             },
@@ -569,12 +631,23 @@ export default function Reservations() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground text-xs">Statut</Label>
-                  <StatusBadge variant={getStatusVariant(selectedReservation.statut)}>
+                  <StatusBadge variant={getStatusVariant(selectedReservation.statut) as any}>
                     {selectedReservation.statut}
                   </StatusBadge>
                 </div>
               </div>
               <DialogFooter className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    handleGeneratePdf(selectedReservation);
+                  }}
+                  disabled={createFacture.isPending}
+                >
+                  <FileText className="h-4 w-4 mr-2" />
+                  Bon de réservation
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
