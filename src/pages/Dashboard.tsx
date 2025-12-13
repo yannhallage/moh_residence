@@ -10,7 +10,8 @@ import {
   ArrowDownCircle, 
   Calculator,
   Filter,
-  Building2
+  Building2,
+  Loader2
 } from "lucide-react";
 import {
   Select,
@@ -28,46 +29,31 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-
-// Mock data
-const revenueData = [
-  { mois: "Jan", ca: 12500 },
-  { mois: "Fév", ca: 15200 },
-  { mois: "Mar", ca: 18400 },
-  { mois: "Avr", ca: 16800 },
-  { mois: "Mai", ca: 21500 },
-  { mois: "Juin", ca: 24200 },
-];
-
-const recentReservations = [
-  { id: "1", client: "Marie Dupont", logement: "Studio A1", entree: "15/01/2025", sortie: "22/01/2025", statut: "Confirmée" },
-  { id: "2", client: "Jean Martin", logement: "Appt B2", entree: "18/01/2025", sortie: "25/01/2025", statut: "Confirmée" },
-  { id: "3", client: "Sophie Bernard", logement: "Suite C1", entree: "20/01/2025", sortie: "27/01/2025", statut: "Reportée" },
-  { id: "4", client: "Pierre Moreau", logement: "Studio A3", entree: "22/01/2025", sortie: "29/01/2025", statut: "Annulée" },
-];
-
-const topPartenaires = [
-  { id: "1", nom: "Booking.com", reservations: 45, ca: "32 450 €" },
-  { id: "2", nom: "Airbnb", reservations: 38, ca: "28 120 €" },
-  { id: "3", nom: "Agence Locale", reservations: 22, ca: "18 600 €" },
-];
-
-const topCanaux = [
-  { id: "1", nom: "Site direct", reservations: 52, pourcentage: 35 },
-  { id: "2", nom: "Booking.com", reservations: 45, pourcentage: 30 },
-  { id: "3", nom: "Airbnb", reservations: 38, pourcentage: 25 },
-];
+import { useDashboardStats } from "@/hooks/useDashboard";
+import { useResidences } from "@/hooks/useResidences";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
     case "Confirmée": return "success";
     case "Reportée": return "warning";
     case "Annulée": return "destructive";
+    case "Prolongée": return "info";
     default: return "default";
   }
 };
 
 export default function Dashboard() {
+  const { data: stats, isLoading } = useDashboardStats();
+  const { data: residences } = useResidences();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader 
@@ -93,8 +79,9 @@ export default function Dashboard() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Toutes les résidences</SelectItem>
-              <SelectItem value="res1">Résidence Lumière</SelectItem>
-              <SelectItem value="res2">Résidence Horizon</SelectItem>
+              {residences?.map(r => (
+                <SelectItem key={r.id} value={r.id}>{r.nom}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -104,33 +91,28 @@ export default function Dashboard() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <KpiCard
           title="Réservations"
-          value="148"
+          value={stats?.totalReservations.toString() || "0"}
           icon={CalendarCheck}
-          trend={{ value: 12, isPositive: true }}
         />
         <KpiCard
           title="Taux d'occupation"
-          value="87%"
+          value={`${stats?.occupancyRate || 0}%`}
           icon={TrendingUp}
-          trend={{ value: 5, isPositive: true }}
         />
         <KpiCard
           title="Chiffre d'affaires"
-          value="108 650 €"
+          value={`${(stats?.totalRevenue || 0).toLocaleString()} €`}
           icon={Wallet}
-          trend={{ value: 18, isPositive: true }}
         />
         <KpiCard
           title="Dépenses totales"
-          value="24 320 €"
+          value={`${(stats?.totalExpenses || 0).toLocaleString()} €`}
           icon={ArrowDownCircle}
-          trend={{ value: 3, isPositive: false }}
         />
         <KpiCard
           title="Résultat net"
-          value="84 330 €"
+          value={`${(stats?.netResult || 0).toLocaleString()} €`}
           icon={Calculator}
-          trend={{ value: 22, isPositive: true }}
         />
       </div>
 
@@ -141,7 +123,7 @@ export default function Dashboard() {
           <h3 className="text-base font-semibold mb-4">Évolution du chiffre d'affaires</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData}>
+              <AreaChart data={stats?.revenueData || []}>
                 <defs>
                   <linearGradient id="colorCa" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="hsl(167, 76%, 38%)" stopOpacity={0.3}/>
@@ -187,38 +169,22 @@ export default function Dashboard() {
         <div className="bg-card rounded-xl border border-border p-5">
           <h3 className="text-base font-semibold mb-4">Top 3 partenaires</h3>
           <div className="space-y-4">
-            {topPartenaires.map((partner, index) => (
-              <div key={partner.id} className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
-                  {index + 1}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{partner.nom}</p>
-                  <p className="text-sm text-muted-foreground">{partner.reservations} réservations</p>
-                </div>
-                <p className="font-semibold text-success">{partner.ca}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-border">
-            <h4 className="text-sm font-semibold mb-3 text-muted-foreground">Top 3 canaux d'acquisition</h4>
-            <div className="space-y-3">
-              {topCanaux.map((canal) => (
-                <div key={canal.id}>
-                  <div className="flex items-center justify-between text-sm mb-1">
-                    <span>{canal.nom}</span>
-                    <span className="font-medium">{canal.pourcentage}%</span>
+            {stats?.topPartenaires && stats.topPartenaires.length > 0 ? (
+              stats.topPartenaires.map((partner, index) => (
+                <div key={partner.id} className="flex items-center gap-3">
+                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+                    {index + 1}
                   </div>
-                  <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-                    <div 
-                      className="h-full bg-accent rounded-full transition-all duration-500"
-                      style={{ width: `${canal.pourcentage}%` }}
-                    />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">{partner.nom}</p>
+                    <p className="text-sm text-muted-foreground">{partner.reservations} réservations</p>
                   </div>
+                  <p className="font-semibold text-success">{partner.ca.toLocaleString()} €</p>
                 </div>
-              ))}
-            </div>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground">Aucun partenaire pour le moment</p>
+            )}
           </div>
         </div>
       </div>
@@ -232,24 +198,30 @@ export default function Dashboard() {
             Filtrer
           </Button>
         </div>
-        <DataTable
-          columns={[
-            { key: "client", header: "Client" },
-            { key: "logement", header: "Logement" },
-            { key: "entree", header: "Entrée" },
-            { key: "sortie", header: "Sortie" },
-            { 
-              key: "statut", 
-              header: "Statut",
-              render: (item) => (
-                <StatusBadge variant={getStatusVariant(item.statut)}>
-                  {item.statut}
-                </StatusBadge>
-              )
-            },
-          ]}
-          data={recentReservations}
-        />
+        {stats?.recentReservations && stats.recentReservations.length > 0 ? (
+          <DataTable
+            columns={[
+              { key: "client", header: "Client" },
+              { key: "logement", header: "Logement" },
+              { key: "entree", header: "Entrée" },
+              { key: "sortie", header: "Sortie" },
+              { 
+                key: "statut", 
+                header: "Statut",
+                render: (item) => (
+                  <StatusBadge variant={getStatusVariant(item.statut)}>
+                    {item.statut}
+                  </StatusBadge>
+                )
+              },
+            ]}
+            data={stats.recentReservations}
+          />
+        ) : (
+          <div className="bg-card rounded-xl border border-border p-8 text-center">
+            <p className="text-muted-foreground">Aucune réservation pour le moment</p>
+          </div>
+        )}
       </div>
     </div>
   );

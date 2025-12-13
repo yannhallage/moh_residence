@@ -24,48 +24,19 @@ import {
 import { 
   Plus, 
   Search, 
-  Edit, 
-  X,
   Calendar,
   Clock,
   RefreshCw,
-  ArrowRight
+  ArrowRight,
+  X,
+  Loader2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-
-// Mock data
-const reservations = [
-  { id: "1", client: "Marie Dupont", logement: "LUM-A1", entree: "15/01/2025", sortie: "22/01/2025", duree: 7, statut: "Confirmée", partenaire: "Booking.com" },
-  { id: "2", client: "Jean Martin", logement: "HOR-C1", entree: "18/01/2025", sortie: "25/01/2025", duree: 7, statut: "Confirmée", partenaire: "Direct" },
-  { id: "3", client: "Sophie Bernard", logement: "LUM-B1", entree: "20/01/2025", sortie: "27/01/2025", duree: 7, statut: "Reportée", partenaire: "Airbnb" },
-  { id: "4", client: "Pierre Moreau", logement: "JAR-D1", entree: "22/01/2025", sortie: "29/01/2025", duree: 7, statut: "Annulée", partenaire: "-" },
-  { id: "5", client: "Claire Leroy", logement: "HOR-C2", entree: "25/01/2025", sortie: "01/02/2025", duree: 7, statut: "Prolongée", partenaire: "Direct" },
-  { id: "6", client: "Lucas Petit", logement: "LUM-A2", entree: "28/01/2025", sortie: "04/02/2025", duree: 7, statut: "Confirmée", partenaire: "Booking.com" },
-];
-
-const clients = [
-  { id: "1", nom: "Marie Dupont" },
-  { id: "2", nom: "Jean Martin" },
-  { id: "3", nom: "Sophie Bernard" },
-  { id: "4", nom: "Pierre Moreau" },
-  { id: "5", nom: "Claire Leroy" },
-];
-
-const logements = [
-  { id: "1", code: "LUM-A1" },
-  { id: "2", code: "LUM-A2" },
-  { id: "3", code: "LUM-B1" },
-  { id: "4", code: "HOR-C1" },
-  { id: "5", code: "HOR-C2" },
-  { id: "6", code: "JAR-D1" },
-];
-
-const partenaires = [
-  { id: "1", nom: "Booking.com" },
-  { id: "2", nom: "Airbnb" },
-  { id: "3", nom: "Direct" },
-  { id: "4", nom: "Agence Locale" },
-];
+import { useReservations, useCreateReservation, useUpdateReservation, ReservationWithDetails } from "@/hooks/useReservations";
+import { useClients } from "@/hooks/useClients";
+import { useLogements } from "@/hooks/useLogements";
+import { usePartenaires } from "@/hooks/usePartenaires";
+import { differenceInDays, format } from "date-fns";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -81,28 +52,84 @@ export default function Reservations() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [openDialog, setOpenDialog] = useState(false);
-
-  const filteredReservations = reservations.filter(r => {
-    const matchesSearch = r.client.toLowerCase().includes(search.toLowerCase()) ||
-                          r.logement.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || r.statut === statusFilter;
-    return matchesSearch && matchesStatus;
+  const [reservationForm, setReservationForm] = useState({
+    client_id: "",
+    logement_id: "",
+    date_entree: "",
+    date_sortie: "",
+    partenaire_id: "",
   });
 
-  const handleCreateReservation = () => {
-    toast({
-      title: "Réservation créée",
-      description: "La nouvelle réservation a été enregistrée avec succès.",
-    });
-    setOpenDialog(false);
+  const { data: reservations, isLoading } = useReservations();
+  const { data: clients } = useClients();
+  const { data: logements } = useLogements();
+  const { data: partenaires } = usePartenaires();
+  const createReservation = useCreateReservation();
+  const updateReservation = useUpdateReservation();
+
+  const filteredReservations = reservations?.filter(r => {
+    const matchesSearch = (r.clients?.nom?.toLowerCase().includes(search.toLowerCase()) || false) ||
+                          (r.logements?.nom?.toLowerCase().includes(search.toLowerCase()) || false);
+    const matchesStatus = statusFilter === "all" || r.statut === statusFilter;
+    return matchesSearch && matchesStatus;
+  }) || [];
+
+  const handleCreateReservation = async () => {
+    if (!reservationForm.client_id || !reservationForm.logement_id || !reservationForm.date_entree || !reservationForm.date_sortie) {
+      toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir tous les champs obligatoires." });
+      return;
+    }
+
+    const logement = logements?.find(l => l.id === reservationForm.logement_id);
+    const duree = differenceInDays(new Date(reservationForm.date_sortie), new Date(reservationForm.date_entree));
+    const montantTotal = (logement?.prix_nuit || 0) * duree;
+
+    try {
+      await createReservation.mutateAsync({
+        client_id: reservationForm.client_id,
+        logement_id: reservationForm.logement_id,
+        date_entree: reservationForm.date_entree,
+        date_sortie: reservationForm.date_sortie,
+        partenaire_id: reservationForm.partenaire_id || null,
+        montant_total: montantTotal,
+      });
+      toast({ title: "Réservation créée", description: "La nouvelle réservation a été enregistrée avec succès." });
+      setOpenDialog(false);
+      setReservationForm({ client_id: "", logement_id: "", date_entree: "", date_sortie: "", partenaire_id: "" });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de créer la réservation." });
+    }
   };
 
-  const handleAction = (action: string, reservation: typeof reservations[0]) => {
-    toast({
-      title: `Réservation ${action}`,
-      description: `La réservation de ${reservation.client} a été ${action.toLowerCase()}.`,
-    });
+  const handleAction = async (action: string, reservation: ReservationWithDetails) => {
+    let newStatus = reservation.statut;
+    if (action === "prolongée") newStatus = "Prolongée";
+    else if (action === "reportée") newStatus = "Reportée";
+    else if (action === "annulée") newStatus = "Annulée";
+
+    try {
+      await updateReservation.mutateAsync({ id: reservation.id, statut: newStatus });
+      toast({
+        title: `Réservation ${action}`,
+        description: `La réservation de ${reservation.clients?.nom} a été ${action.toLowerCase()}.`,
+      });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de mettre à jour la réservation." });
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const totalReservations = reservations?.length || 0;
+  const confirmedCount = reservations?.filter(r => r.statut === "Confirmée").length || 0;
+  const reportedCount = reservations?.filter(r => r.statut === "Reportée").length || 0;
+  const cancelledCount = reservations?.filter(r => r.statut === "Annulée").length || 0;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -126,49 +153,68 @@ export default function Reservations() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>Client</Label>
-                <Select>
+                <Label>Client *</Label>
+                <Select 
+                  value={reservationForm.client_id}
+                  onValueChange={(value) => setReservationForm({ ...reservationForm, client_id: value })}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner un client" />
                   </SelectTrigger>
                   <SelectContent>
-                    {clients.map(c => (
+                    {clients?.map(c => (
                       <SelectItem key={c.id} value={c.id}>{c.nom}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Logement</Label>
-                <Select>
+                <Label>Logement *</Label>
+                <Select 
+                  value={reservationForm.logement_id}
+                  onValueChange={(value) => setReservationForm({ ...reservationForm, logement_id: value })}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner un logement" />
                   </SelectTrigger>
                   <SelectContent>
-                    {logements.map(l => (
-                      <SelectItem key={l.id} value={l.id}>{l.code}</SelectItem>
+                    {logements?.map(l => (
+                      <SelectItem key={l.id} value={l.id}>{l.nom} ({l.residences?.nom})</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="entree">Date d'entrée</Label>
-                  <Input id="entree" type="date" />
+                  <Label htmlFor="entree">Date d'entrée *</Label>
+                  <Input 
+                    id="entree" 
+                    type="date"
+                    value={reservationForm.date_entree}
+                    onChange={(e) => setReservationForm({ ...reservationForm, date_entree: e.target.value })}
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="sortie">Date de sortie</Label>
-                  <Input id="sortie" type="date" />
+                  <Label htmlFor="sortie">Date de sortie *</Label>
+                  <Input 
+                    id="sortie" 
+                    type="date"
+                    value={reservationForm.date_sortie}
+                    onChange={(e) => setReservationForm({ ...reservationForm, date_sortie: e.target.value })}
+                  />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label>Partenaire (optionnel)</Label>
-                <Select>
+                <Select 
+                  value={reservationForm.partenaire_id}
+                  onValueChange={(value) => setReservationForm({ ...reservationForm, partenaire_id: value })}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner un partenaire" />
                   </SelectTrigger>
                   <SelectContent>
-                    {partenaires.map(p => (
+                    {partenaires?.map(p => (
                       <SelectItem key={p.id} value={p.id}>{p.nom}</SelectItem>
                     ))}
                   </SelectContent>
@@ -179,7 +225,8 @@ export default function Reservations() {
               <Button variant="outline" onClick={() => setOpenDialog(false)}>
                 Annuler
               </Button>
-              <Button onClick={handleCreateReservation}>
+              <Button onClick={handleCreateReservation} disabled={createReservation.isPending}>
+                {createReservation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Créer la réservation
               </Button>
             </DialogFooter>
@@ -219,101 +266,124 @@ export default function Reservations() {
             <Calendar className="h-4 w-4" />
             Total
           </div>
-          <p className="text-2xl font-semibold">{reservations.length}</p>
+          <p className="text-2xl font-semibold">{totalReservations}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-success mb-1">
             <Clock className="h-4 w-4" />
             Confirmées
           </div>
-          <p className="text-2xl font-semibold">{reservations.filter(r => r.statut === "Confirmée").length}</p>
+          <p className="text-2xl font-semibold">{confirmedCount}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-warning mb-1">
             <RefreshCw className="h-4 w-4" />
             Reportées
           </div>
-          <p className="text-2xl font-semibold">{reservations.filter(r => r.statut === "Reportée").length}</p>
+          <p className="text-2xl font-semibold">{reportedCount}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-destructive mb-1">
             <X className="h-4 w-4" />
             Annulées
           </div>
-          <p className="text-2xl font-semibold">{reservations.filter(r => r.statut === "Annulée").length}</p>
+          <p className="text-2xl font-semibold">{cancelledCount}</p>
         </div>
       </div>
 
       {/* Table */}
-      <DataTable
-        columns={[
-          { key: "client", header: "Client" },
-          { key: "logement", header: "Logement" },
-          { 
-            key: "dates", 
-            header: "Dates",
-            render: (item) => (
-              <div className="flex items-center gap-1 text-sm">
-                <span>{item.entree}</span>
-                <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                <span>{item.sortie}</span>
-              </div>
-            )
-          },
-          { 
-            key: "duree", 
-            header: "Durée",
-            render: (item) => <span>{item.duree} nuits</span>
-          },
-          { key: "partenaire", header: "Partenaire" },
-          { 
-            key: "statut", 
-            header: "Statut",
-            render: (item) => (
-              <StatusBadge variant={getStatusVariant(item.statut)}>
-                {item.statut}
-              </StatusBadge>
-            )
-          },
-          {
-            key: "actions",
-            header: "",
-            className: "text-right",
-            render: (item) => (
-              <div className="flex justify-end gap-1">
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 text-xs"
-                  onClick={() => handleAction("prolongée", item)}
-                  disabled={item.statut === "Annulée"}
-                >
-                  Prolonger
-                </Button>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 text-xs"
-                  onClick={() => handleAction("reportée", item)}
-                  disabled={item.statut === "Annulée"}
-                >
-                  Reporter
-                </Button>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 text-xs text-destructive hover:text-destructive"
-                  onClick={() => handleAction("annulée", item)}
-                  disabled={item.statut === "Annulée"}
-                >
-                  Annuler
-                </Button>
-              </div>
-            )
-          },
-        ]}
-        data={filteredReservations}
-      />
+      {filteredReservations.length > 0 ? (
+        <DataTable
+          columns={[
+            { 
+              key: "client", 
+              header: "Client",
+              render: (item: ReservationWithDetails) => item.clients?.nom || "N/A"
+            },
+            { 
+              key: "logement", 
+              header: "Logement",
+              render: (item: ReservationWithDetails) => item.logements?.nom || "N/A"
+            },
+            { 
+              key: "dates", 
+              header: "Dates",
+              render: (item: ReservationWithDetails) => (
+                <div className="flex items-center gap-1 text-sm">
+                  <span>{format(new Date(item.date_entree), "dd/MM/yyyy")}</span>
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                  <span>{format(new Date(item.date_sortie), "dd/MM/yyyy")}</span>
+                </div>
+              )
+            },
+            { 
+              key: "duree", 
+              header: "Durée",
+              render: (item: ReservationWithDetails) => {
+                const duree = differenceInDays(new Date(item.date_sortie), new Date(item.date_entree));
+                return <span>{duree} nuits</span>;
+              }
+            },
+            { 
+              key: "partenaire", 
+              header: "Partenaire",
+              render: (item: ReservationWithDetails) => item.partenaires?.nom || "-"
+            },
+            { 
+              key: "statut", 
+              header: "Statut",
+              render: (item: ReservationWithDetails) => (
+                <StatusBadge variant={getStatusVariant(item.statut)}>
+                  {item.statut}
+                </StatusBadge>
+              )
+            },
+            {
+              key: "actions",
+              header: "",
+              className: "text-right",
+              render: (item: ReservationWithDetails) => (
+                <div className="flex justify-end gap-1">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-8 text-xs"
+                    onClick={() => handleAction("prolongée", item)}
+                    disabled={item.statut === "Annulée"}
+                  >
+                    Prolonger
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-8 text-xs"
+                    onClick={() => handleAction("reportée", item)}
+                    disabled={item.statut === "Annulée"}
+                  >
+                    Reporter
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-8 text-xs text-destructive hover:text-destructive"
+                    onClick={() => handleAction("annulée", item)}
+                    disabled={item.statut === "Annulée"}
+                  >
+                    Annuler
+                  </Button>
+                </div>
+              )
+            },
+          ]}
+          data={filteredReservations}
+        />
+      ) : (
+        <div className="bg-card rounded-xl border border-border p-8 text-center">
+          <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+          <p className="text-muted-foreground">Aucune réservation pour le moment</p>
+          <p className="text-sm text-muted-foreground mt-1">Créez votre première réservation pour commencer</p>
+        </div>
+      )}
     </div>
   );
 }
