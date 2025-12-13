@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { KpiCard } from "@/components/ui/kpi-card";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { 
   CalendarCheck, 
   TrendingUp, 
@@ -36,6 +38,7 @@ import {
 import { useDashboardStats } from "@/hooks/useDashboard";
 import { useResidences } from "@/hooks/useResidences";
 import { formatXOF, formatXOFShort } from "@/lib/currency";
+import { DateRange } from "react-day-picker";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -48,6 +51,9 @@ const getStatusVariant = (status: string) => {
 };
 
 export default function Dashboard() {
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [residenceFilter, setResidenceFilter] = useState("all");
+  
   const { data: stats, isLoading } = useDashboardStats();
   const { data: residences } = useResidences();
 
@@ -65,19 +71,13 @@ export default function Dashboard() {
         title="Tableau de bord" 
         description="Vue d'ensemble de votre activité"
       >
-        <div className="flex items-center gap-2">
-          <Select defaultValue="mois">
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Période" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="jour">Aujourd'hui</SelectItem>
-              <SelectItem value="semaine">Cette semaine</SelectItem>
-              <SelectItem value="mois">Ce mois</SelectItem>
-              <SelectItem value="annee">Cette année</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select defaultValue="all">
+        <div className="flex flex-wrap items-center gap-2">
+          <DateRangePicker
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            placeholder="Période personnalisée"
+          />
+          <Select value={residenceFilter} onValueChange={setResidenceFilter}>
             <SelectTrigger className="w-44">
               <Building2 className="h-4 w-4 mr-2" />
               <SelectValue placeholder="Résidence" />
