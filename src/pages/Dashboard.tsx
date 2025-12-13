@@ -34,6 +34,8 @@ import {
   ResponsiveContainer,
   Line,
   ComposedChart,
+  Legend,
+  LineChart,
 } from "recharts";
 import { useDashboardStats } from "@/hooks/useDashboard";
 import { useResidences } from "@/hooks/useResidences";
@@ -121,7 +123,7 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Charts Row */}
+      {/* Charts Row 1 - Revenue and Occupancy */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Revenue Chart */}
         <div className="bg-card rounded-xl border border-border p-5">
@@ -232,6 +234,155 @@ export default function Dashboard() {
                   dot={{ fill: 'hsl(167, 76%, 38%)', strokeWidth: 0, r: 3 }}
                 />
               </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Charts Row 2 - Reservations and Finances */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Reservations Evolution Chart */}
+        <div className="bg-card rounded-xl border border-border p-5">
+          <h3 className="text-base font-semibold mb-4">Évolution des réservations (12 mois)</h3>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats?.reservationsData || []}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
+                <XAxis 
+                  dataKey="mois" 
+                  axisLine={false} 
+                  tickLine={false}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                  width={30}
+                />
+                <Tooltip 
+                  formatter={(value: number, name: string) => {
+                    const labels: Record<string, string> = {
+                      confirmees: "Confirmées",
+                      annulees: "Annulées",
+                      total: "Total",
+                    };
+                    return [value, labels[name] || name];
+                  }}
+                  labelFormatter={(label, payload) => {
+                    if (payload && payload[0]) {
+                      return payload[0].payload.fullDate;
+                    }
+                    return label;
+                  }}
+                  contentStyle={{
+                    backgroundColor: 'hsl(0, 0%, 100%)',
+                    border: '1px solid hsl(214, 32%, 91%)',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                  }}
+                />
+                <Legend 
+                  formatter={(value) => {
+                    const labels: Record<string, string> = {
+                      confirmees: "Confirmées",
+                      annulees: "Annulées",
+                    };
+                    return labels[value] || value;
+                  }}
+                />
+                <Bar 
+                  dataKey="confirmees" 
+                  stackId="a"
+                  fill="hsl(167, 76%, 38%)"
+                  radius={[0, 0, 0, 0]}
+                />
+                <Bar 
+                  dataKey="annulees" 
+                  stackId="a"
+                  fill="hsl(0, 84%, 60%)"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Revenue vs Expenses Chart */}
+        <div className="bg-card rounded-xl border border-border p-5">
+          <h3 className="text-base font-semibold mb-4">Revenus vs Dépenses (12 mois)</h3>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={stats?.financesData || []}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
+                <XAxis 
+                  dataKey="mois" 
+                  axisLine={false} 
+                  tickLine={false}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false}
+                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                  tickFormatter={(value) => formatXOFShort(value)}
+                  width={50}
+                />
+                <Tooltip 
+                  formatter={(value: number, name: string) => {
+                    const labels: Record<string, string> = {
+                      revenus: "Revenus",
+                      depenses: "Dépenses",
+                      resultat: "Résultat net",
+                    };
+                    return [formatXOF(value), labels[name] || name];
+                  }}
+                  labelFormatter={(label, payload) => {
+                    if (payload && payload[0]) {
+                      return payload[0].payload.fullDate;
+                    }
+                    return label;
+                  }}
+                  contentStyle={{
+                    backgroundColor: 'hsl(0, 0%, 100%)',
+                    border: '1px solid hsl(214, 32%, 91%)',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                  }}
+                />
+                <Legend 
+                  formatter={(value) => {
+                    const labels: Record<string, string> = {
+                      revenus: "Revenus",
+                      depenses: "Dépenses",
+                      resultat: "Résultat net",
+                    };
+                    return labels[value] || value;
+                  }}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="revenus" 
+                  stroke="hsl(167, 76%, 38%)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'hsl(167, 76%, 38%)', strokeWidth: 0, r: 3 }}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="depenses" 
+                  stroke="hsl(0, 84%, 60%)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'hsl(0, 84%, 60%)', strokeWidth: 0, r: 3 }}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="resultat" 
+                  stroke="hsl(222, 47%, 35%)" 
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  dot={{ fill: 'hsl(222, 47%, 35%)', strokeWidth: 0, r: 3 }}
+                />
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
