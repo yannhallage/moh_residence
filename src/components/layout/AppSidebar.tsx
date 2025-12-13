@@ -8,11 +8,13 @@ import {
   Handshake,
   Settings,
   ChevronLeft,
-  Menu
+  Menu,
+  LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 
 const menuItems = [
   { path: "/", label: "Tableau de bord", icon: LayoutDashboard },
@@ -27,6 +29,7 @@ const menuItems = [
 export function AppSidebar() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const { signOut, user } = useAuth();
 
   return (
     <>
@@ -111,6 +114,29 @@ export function AppSidebar() {
             );
           })}
         </nav>
+
+        {/* User section and logout */}
+        <div className={cn(
+          "p-3 border-t border-sidebar-border",
+          collapsed && "md:flex md:flex-col md:items-center"
+        )}>
+          {!collapsed && user && (
+            <div className="mb-2 px-3 py-2 text-xs text-sidebar-muted truncate">
+              {user.email}
+            </div>
+          )}
+          <Button
+            variant="ghost"
+            className={cn(
+              "w-full justify-start gap-3 text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-accent",
+              collapsed && "md:justify-center md:px-2"
+            )}
+            onClick={signOut}
+          >
+            <LogOut className="h-5 w-5 flex-shrink-0" />
+            {!collapsed && <span>Déconnexion</span>}
+          </Button>
+        </div>
 
         {/* Expand button when collapsed */}
         {collapsed && (
