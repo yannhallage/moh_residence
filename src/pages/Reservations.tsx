@@ -66,7 +66,16 @@ export default function Reservations() {
     date_entree: "",
     date_sortie: "",
     partenaire_id: "",
+    prix_journalier: "",
   });
+
+  // Calculate duration and total amount
+  const dureeReservation = reservationForm.date_entree && reservationForm.date_sortie
+    ? differenceInDays(new Date(reservationForm.date_sortie), new Date(reservationForm.date_entree))
+    : 0;
+  const montantTotalCalcule = dureeReservation > 0 && reservationForm.prix_journalier
+    ? dureeReservation * parseFloat(reservationForm.prix_journalier)
+    : 0;
 
   const { data: reservations, isLoading } = useReservations();
   const { data: clients } = useClients();
@@ -84,14 +93,16 @@ export default function Reservations() {
   }) || [];
 
   const handleCreateReservation = async () => {
-    if (!reservationForm.client_id || !reservationForm.logement_id || !reservationForm.date_entree || !reservationForm.date_sortie) {
+    if (!reservationForm.client_id || !reservationForm.logement_id || !reservationForm.date_entree || !reservationForm.date_sortie || !reservationForm.prix_journalier) {
       toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir tous les champs obligatoires." });
       return;
     }
 
-    const logement = logements?.find(l => l.id === reservationForm.logement_id);
-    const duree = differenceInDays(new Date(reservationForm.date_sortie), new Date(reservationForm.date_entree));
-    const montantTotal = (logement?.prix_nuit || 0) * duree;
+    const prixJournalier = parseFloat(reservationForm.prix_journalier);
+    if (isNaN(prixJournalier) || prixJournalier <= 0) {
+      toast({ variant: "destructive", title: "Erreur", description: "Le prix journalier doit être un nombre positif." });
+      return;
+    }
 
     try {
       await createReservation.mutateAsync({
@@ -100,11 +111,12 @@ export default function Reservations() {
         date_entree: reservationForm.date_entree,
         date_sortie: reservationForm.date_sortie,
         partenaire_id: reservationForm.partenaire_id || null,
-        montant_total: montantTotal,
+        montant_total: montantTotalCalcule,
+        prix_journalier: prixJournalier,
       });
-      toast({ title: "Réservation créée", description: "La nouvelle réservation a été enregistrée avec succès." });
+      toast({ title: "Réservation créée", description: "La réservation et l'entrée financière ont été enregistrées." });
       setOpenDialog(false);
-      setReservationForm({ client_id: "", logement_id: "", date_entree: "", date_sortie: "", partenaire_id: "" });
+      setReservationForm({ client_id: "", logement_id: "", date_entree: "", date_sortie: "", partenaire_id: "", prix_journalier: "" });
     } catch (error) {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de créer la réservation." });
     }
@@ -249,6 +261,33 @@ export default function Reservations() {
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="prix_journalier">Prix journalier (FCFA) *</Label>
+                <Input 
+                  id="prix_journalier" 
+                  type="number"
+                  min="0"
+                  placeholder="Ex: 25000"
+                  value={reservationForm.prix_journalier}
+                  onChange={(e) => setReservationForm({ ...reservationForm, prix_journalier: e.target.value })}
+                />
+              </div>
+              {dureeReservation > 0 && reservationForm.prix_journalier && (
+                <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Durée du séjour</span>
+                    <span className="font-medium">{dureeReservation} nuits</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Prix journalier</span>
+                    <span className="font-medium">{formatXOF(parseFloat(reservationForm.prix_journalier))}</span>
+                  </div>
+                  <div className="border-t border-border pt-2 flex justify-between">
+                    <span className="font-medium">Montant total</span>
+                    <span className="font-bold text-primary">{formatXOF(montantTotalCalcule)}</span>
+                  </div>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setOpenDialog(false)}>

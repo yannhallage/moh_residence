@@ -34,17 +34,36 @@ export function useCreateReservation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (reservation: ReservationInsert) => {
+      // Create the reservation
       const { data, error } = await supabase
         .from("reservations")
         .insert(reservation)
         .select()
         .single();
       if (error) throw error;
+      
+      // Automatically create an entry in "entrees" for the reservation amount
+      if (data && data.montant_total > 0) {
+        const { error: entreeError } = await supabase
+          .from("entrees")
+          .insert({
+            reservation_id: data.id,
+            montant: data.montant_total,
+            date: data.date_entree,
+            mode_paiement: "Espèces",
+            commentaire: "Entrée automatique - Réservation créée",
+          });
+        if (entreeError) {
+          console.error("Error creating entree:", entreeError);
+        }
+      }
+      
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reservations"] });
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+      queryClient.invalidateQueries({ queryKey: ["entrees"] });
     },
   });
 }
