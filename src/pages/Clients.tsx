@@ -33,6 +33,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { useClients, useCreateClient, ClientWithStats } from "@/hooks/useClients";
 import { useCanauxAcquisition } from "@/hooks/useFinances";
+import { formatXOF } from "@/lib/currency";
 
 export default function Clients() {
   const [search, setSearch] = useState("");
@@ -191,7 +192,7 @@ export default function Clients() {
             <Wallet className="h-4 w-4" />
             CA total clients
           </div>
-          <p className="text-2xl font-semibold">{totalCA.toLocaleString()} €</p>
+          <p className="text-xl font-semibold">{formatXOF(totalCA)}</p>
         </div>
       </div>
 
@@ -268,7 +269,7 @@ export default function Clients() {
             { 
               key: "totalGenere", 
               header: "CA généré",
-              render: (item: ClientWithStats) => <span className="font-semibold text-success">{item.totalGenere.toLocaleString()} €</span>
+              render: (item: ClientWithStats) => <span className="font-semibold text-success">{formatXOF(item.totalGenere)}</span>
             },
             { 
               key: "notes", 
@@ -334,7 +335,7 @@ export default function Clients() {
 
               <div className="bg-success/10 rounded-lg p-4">
                 <p className="text-sm text-muted-foreground mb-1">Chiffre d'affaires généré</p>
-                <p className="text-2xl font-semibold text-success">{selectedClient.totalGenere.toLocaleString()} €</p>
+                <p className="text-2xl font-semibold text-success">{formatXOF(selectedClient.totalGenere)}</p>
               </div>
 
               {selectedClient.notes && (
