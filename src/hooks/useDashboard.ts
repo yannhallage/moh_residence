@@ -142,6 +142,57 @@ export function useDashboardStats() {
         };
       });
 
+      // Monthly reservations count (last 12 months)
+      const monthlyReservations = last12Months.map(monthDate => {
+        const monthStart = startOfMonth(monthDate);
+        const monthEnd = endOfMonth(monthDate);
+        const monthName = format(monthDate, "MMM", { locale: fr });
+        
+        const monthReservations = reservations?.filter(r => {
+          const entree = new Date(r.date_entree);
+          return isWithinInterval(entree, { start: monthStart, end: monthEnd });
+        }) || [];
+        
+        const confirmed = monthReservations.filter(r => r.statut === "Confirmée" || r.statut === "Prolongée").length;
+        const cancelled = monthReservations.filter(r => r.statut === "Annulée").length;
+        
+        return {
+          mois: monthName.charAt(0).toUpperCase() + monthName.slice(1),
+          total: monthReservations.length,
+          confirmees: confirmed,
+          annulees: cancelled,
+          fullDate: format(monthDate, "MMMM yyyy", { locale: fr }),
+        };
+      });
+
+      // Monthly revenue vs expenses (last 12 months)
+      const monthlyFinances = last12Months.map(monthDate => {
+        const monthStart = startOfMonth(monthDate);
+        const monthEnd = endOfMonth(monthDate);
+        const monthName = format(monthDate, "MMM", { locale: fr });
+        
+        const monthEntrees = entrees?.filter(e => {
+          const eDate = new Date(e.date);
+          return isWithinInterval(eDate, { start: monthStart, end: monthEnd });
+        }) || [];
+        
+        const monthDepenses = depenses?.filter(d => {
+          const dDate = new Date(d.date);
+          return isWithinInterval(dDate, { start: monthStart, end: monthEnd });
+        }) || [];
+        
+        const revenus = monthEntrees.reduce((sum, e) => sum + Number(e.montant), 0);
+        const expenses = monthDepenses.reduce((sum, d) => sum + Number(d.montant), 0);
+        
+        return {
+          mois: monthName.charAt(0).toUpperCase() + monthName.slice(1),
+          revenus,
+          depenses: expenses,
+          resultat: revenus - expenses,
+          fullDate: format(monthDate, "MMMM yyyy", { locale: fr }),
+        };
+      });
+
       return {
         totalReservations,
         confirmedReservations,
@@ -153,6 +204,8 @@ export function useDashboardStats() {
         recentReservations,
         revenueData: monthlyRevenue,
         occupancyData: monthlyOccupancy,
+        reservationsData: monthlyReservations,
+        financesData: monthlyFinances,
       };
     },
   });
