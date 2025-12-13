@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Tables, TablesInsert } from "@/integrations/supabase/types";
 
 export type Partenaire = Tables<"partenaires">;
-export type PartenaireInsert = TablesInsert<"partenaires">;
+export type PartenaireInsert = Omit<TablesInsert<"partenaires">, "user_id">;
 
 export type PartenaireWithStats = Partenaire & {
   reservations: number;
@@ -52,9 +52,13 @@ export function useCreatePartenaire() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (partenaire: PartenaireInsert) => {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("partenaires")
-        .insert(partenaire)
+        .insert({ ...partenaire, user_id: user.id })
         .select()
         .single();
       if (error) throw error;

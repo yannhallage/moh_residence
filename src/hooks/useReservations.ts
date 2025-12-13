@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Tables, TablesInsert } from "@/integrations/supabase/types";
 
 export type Reservation = Tables<"reservations">;
-export type ReservationInsert = TablesInsert<"reservations">;
+export type ReservationInsert = Omit<TablesInsert<"reservations">, "user_id">;
 
 export type ReservationWithDetails = Reservation & {
   clients: { nom: string } | null;
@@ -34,10 +34,14 @@ export function useCreateReservation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (reservation: ReservationInsert) => {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       // Create the reservation
       const { data, error } = await supabase
         .from("reservations")
-        .insert(reservation)
+        .insert({ ...reservation, user_id: user.id })
         .select()
         .single();
       if (error) throw error;
@@ -52,6 +56,7 @@ export function useCreateReservation() {
             date: data.date_entree,
             mode_paiement: "Espèces",
             commentaire: "Entrée automatique - Réservation créée",
+            user_id: user.id,
           });
         if (entreeError) {
           console.error("Error creating entree:", entreeError);
