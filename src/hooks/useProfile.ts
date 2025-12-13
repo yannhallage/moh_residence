@@ -10,6 +10,7 @@ export interface Profile {
   company_address: string | null;
   company_siret: string | null;
   conditions_generales: string | null;
+  logo_url: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -25,8 +26,8 @@ export function useProfile() {
         .from("profiles")
         .select("*")
         .eq("user_id", user.id)
-        .single();
-      if (error && error.code !== "PGRST116") throw error;
+        .maybeSingle();
+      if (error) throw error;
       return data as Profile | null;
     },
     enabled: !!user?.id,
@@ -47,6 +48,78 @@ export function useUpdateProfile() {
         .eq("user_id", user.id)
         .select()
         .single();
+      if (error) throw error;
+      return data as Profile;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+    },
+  });
+}
+
+export function useUploadLogo() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  
+  return useMutation({
+    mutationFn: async (file: File) => {
+      if (!user?.id) throw new Error("User not authenticated");
+      
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}/logo.${fileExt}`;
+      
+      // Upload file to storage
+      const { error: uploadError } = await supabase.storage
+        .from("logos")
+        .upload(fileName, file, { upsert: true });
+      
+      if (uploadError) throw uploadError;
+      
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from("logos")
+        .getPublicUrl(fileName);
+      
+      // Update profile with logo URL
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ logo_url: publicUrl })
+        .eq("user_id", user.id)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return data as Profile;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+    },
+  });
+}
+
+export function useDeleteLogo() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  
+  return useMutation({
+    mutationFn: async () => {
+      if (!user?.id) throw new Error("User not authenticated");
+      
+      // Delete from storage
+      const { error: deleteError } = await supabase.storage
+        .from("logos")
+        .remove([`${user.id}/logo.png`, `${user.id}/logo.jpg`, `${user.id}/logo.jpeg`, `${user.id}/logo.webp`]);
+      
+      if (deleteError) console.error("Error deleting logo files:", deleteError);
+      
+      // Update profile
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ logo_url: null })
+        .eq("user_id", user.id)
+        .select()
+        .single();
+      
       if (error) throw error;
       return data as Profile;
     },

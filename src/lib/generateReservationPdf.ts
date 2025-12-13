@@ -16,27 +16,65 @@ interface ReservationPdfData {
   entrepriseAdresse?: string;
   entrepriseSiret?: string;
   conditionsGenerales?: string;
+  logoUrl?: string;
 }
 
-export function generateReservationPdf(data: ReservationPdfData): void {
+async function loadImage(url: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL("image/png"));
+      } else {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+export async function generateReservationPdf(data: ReservationPdfData): Promise<void> {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   
   // Calculate stay duration
   const duree = differenceInDays(new Date(data.dateSortie), new Date(data.dateEntree));
   
+  let headerY = 25;
+  
+  // Logo
+  if (data.logoUrl) {
+    try {
+      const logoData = await loadImage(data.logoUrl);
+      if (logoData) {
+        doc.addImage(logoData, "PNG", 20, 15, 30, 30);
+        headerY = 20;
+      }
+    } catch (error) {
+      console.error("Error loading logo:", error);
+    }
+  }
+  
   // Header - Company Info
+  const companyX = data.logoUrl ? 55 : 20;
   doc.setFontSize(20);
   doc.setFont("helvetica", "bold");
-  doc.text(data.entrepriseNom || "GestLoc", 20, 25);
+  doc.text(data.entrepriseNom || "GestLoc", companyX, headerY);
   
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   if (data.entrepriseAdresse) {
-    doc.text(data.entrepriseAdresse, 20, 32);
+    doc.text(data.entrepriseAdresse, companyX, headerY + 7);
   }
   if (data.entrepriseSiret) {
-    doc.text(`SIRET: ${data.entrepriseSiret}`, 20, 38);
+    doc.text(`SIRET: ${data.entrepriseSiret}`, companyX, headerY + 13);
   }
   
   // Invoice number and date
@@ -50,16 +88,17 @@ export function generateReservationPdf(data: ReservationPdfData): void {
   doc.text(`Date: ${format(new Date(), "dd MMMM yyyy", { locale: fr })}`, pageWidth - 20, 32, { align: "right" });
   
   // Line separator
+  const separatorY = data.logoUrl ? 50 : 45;
   doc.setDrawColor(200);
-  doc.line(20, 45, pageWidth - 20, 45);
+  doc.line(20, separatorY, pageWidth - 20, separatorY);
   
   // Title
   doc.setFontSize(16);
   doc.setFont("helvetica", "bold");
-  doc.text("BON DE RÉSERVATION", pageWidth / 2, 58, { align: "center" });
+  doc.text("BON DE RÉSERVATION", pageWidth / 2, separatorY + 13, { align: "center" });
   
   // Client Info Section
-  let yPos = 75;
+  let yPos = separatorY + 30;
   doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
   doc.text("INFORMATIONS CLIENT", 20, yPos);

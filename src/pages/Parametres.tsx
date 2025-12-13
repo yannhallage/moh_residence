@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,11 +19,14 @@ import {
   FolderOpen,
   Radio,
   FileText,
-  Loader2
+  Loader2,
+  Image as ImageIcon,
+  Upload,
+  Trash2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import { useProfile, useUpdateProfile } from "@/hooks/useProfile";
+import { useProfile, useUpdateProfile, useUploadLogo, useDeleteLogo } from "@/hooks/useProfile";
 
 // Mock data
 const categoriesDepenses = [
@@ -49,6 +52,9 @@ const canauxAcquisition = [
 export default function Parametres() {
   const { data: profile, isLoading } = useProfile();
   const updateProfile = useUpdateProfile();
+  const uploadLogo = useUploadLogo();
+  const deleteLogo = useDeleteLogo();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [categories, setCategories] = useState(categoriesDepenses);
   const [canaux, setCanaux] = useState(canauxAcquisition);
@@ -146,6 +152,66 @@ export default function Parametres() {
     }
   };
 
+  const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Veuillez sélectionner un fichier image.",
+      });
+      return;
+    }
+
+    // Validate file size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "L'image ne doit pas dépasser 2 Mo.",
+      });
+      return;
+    }
+
+    try {
+      await uploadLogo.mutateAsync(file);
+      toast({
+        title: "Logo téléchargé",
+        description: "Le logo de l'entreprise a été mis à jour.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de télécharger le logo.",
+      });
+    }
+
+    // Reset input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleDeleteLogo = async () => {
+    try {
+      await deleteLogo.mutateAsync();
+      toast({
+        title: "Logo supprimé",
+        description: "Le logo de l'entreprise a été supprimé.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de supprimer le logo.",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -162,6 +228,83 @@ export default function Parametres() {
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {/* Logo entreprise */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <ImageIcon className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-lg">Logo de l'entreprise</CardTitle>
+            </div>
+            <CardDescription>
+              Le logo apparaîtra sur les bons de réservation générés.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {profile?.logo_url ? (
+              <div className="flex items-center gap-4">
+                <div className="relative w-24 h-24 rounded-lg border border-border overflow-hidden bg-muted">
+                  <img 
+                    src={profile.logo_url} 
+                    alt="Logo entreprise" 
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadLogo.isPending}
+                  >
+                    {uploadLogo.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Upload className="h-4 w-4 mr-2" />
+                    )}
+                    Changer
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDeleteLogo}
+                    disabled={deleteLogo.isPending}
+                    className="text-destructive hover:text-destructive"
+                  >
+                    {deleteLogo.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Trash2 className="h-4 w-4 mr-2" />
+                    )}
+                    Supprimer
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div 
+                className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-primary/50 transition-colors"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {uploadLogo.isPending ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                ) : (
+                  <>
+                    <Upload className="h-8 w-8 text-muted-foreground mb-2" />
+                    <p className="text-sm text-muted-foreground">Cliquez pour télécharger un logo</p>
+                    <p className="text-xs text-muted-foreground mt-1">PNG, JPG (max 2 Mo)</p>
+                  </>
+                )}
+              </div>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleLogoUpload}
+              className="hidden"
+            />
+          </CardContent>
+        </Card>
+
         {/* Catégories de dépenses */}
         <Card>
           <CardHeader>
@@ -271,7 +414,7 @@ export default function Parametres() {
         </Card>
 
         {/* Informations entreprise */}
-        <Card>
+        <Card className="lg:col-span-2">
           <CardHeader>
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-muted-foreground" />
@@ -282,32 +425,34 @@ export default function Parametres() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="entrepriseNom">Nom de l'entreprise</Label>
-              <Input
-                id="entrepriseNom"
-                value={entrepriseNom}
-                onChange={(e) => setEntrepriseNom(e.target.value)}
-                placeholder="Ex: GestLoc SAS"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="entrepriseAdresse">Adresse</Label>
-              <Input
-                id="entrepriseAdresse"
-                value={entrepriseAdresse}
-                onChange={(e) => setEntrepriseAdresse(e.target.value)}
-                placeholder="Ex: 123 Avenue des Champs-Élysées, 75008 Paris"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="entrepriseSiret">SIRET</Label>
-              <Input
-                id="entrepriseSiret"
-                value={entrepriseSiret}
-                onChange={(e) => setEntrepriseSiret(e.target.value)}
-                placeholder="Ex: 123 456 789 00012"
-              />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="entrepriseNom">Nom de l'entreprise</Label>
+                <Input
+                  id="entrepriseNom"
+                  value={entrepriseNom}
+                  onChange={(e) => setEntrepriseNom(e.target.value)}
+                  placeholder="Ex: GestLoc SAS"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="entrepriseAdresse">Adresse</Label>
+                <Input
+                  id="entrepriseAdresse"
+                  value={entrepriseAdresse}
+                  onChange={(e) => setEntrepriseAdresse(e.target.value)}
+                  placeholder="Ex: 123 Avenue des Champs-Élysées"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="entrepriseSiret">SIRET</Label>
+                <Input
+                  id="entrepriseSiret"
+                  value={entrepriseSiret}
+                  onChange={(e) => setEntrepriseSiret(e.target.value)}
+                  placeholder="Ex: 123 456 789 00012"
+                />
+              </div>
             </div>
             <Button onClick={handleSaveEntreprise} disabled={updateProfile.isPending}>
               {updateProfile.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}

@@ -13,6 +13,7 @@ import Finances from "./pages/Finances";
 import Clients from "./pages/Clients";
 import Partenaires from "./pages/Partenaires";
 import Parametres from "./pages/Parametres";
+import HistoriqueBons from "./pages/HistoriqueBons";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
@@ -39,6 +40,7 @@ const App = () => (
               <Route path="/clients" element={<Clients />} />
               <Route path="/partenaires" element={<Partenaires />} />
               <Route path="/parametres" element={<Parametres />} />
+              <Route path="/historique-bons" element={<HistoriqueBons />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

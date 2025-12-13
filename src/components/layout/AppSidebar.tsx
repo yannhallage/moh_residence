@@ -9,7 +9,8 @@ import {
   Settings,
   ChevronLeft,
   Menu,
-  LogOut
+  LogOut,
+  FileText
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ const menuItems = [
   { path: "/finances", label: "Finances", icon: Wallet },
   { path: "/clients", label: "Clients", icon: Users },
   { path: "/partenaires", label: "Partenaires", icon: Handshake },
+  { path: "/historique-bons", label: "Historique des bons", icon: FileText },
   { path: "/parametres", label: "Paramètres", icon: Settings },
 ];
 
