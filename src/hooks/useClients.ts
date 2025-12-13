@@ -10,6 +10,71 @@ export type ClientWithStats = Client & {
   totalGenere: number;
 };
 
+export type ClientReservation = {
+  id: string;
+  date_entree: string;
+  date_sortie: string;
+  logement_nom: string;
+  residence_nom: string;
+  montant_total: number;
+  statut: string;
+};
+
+export function useClientReservations(clientId: string | null) {
+  return useQuery({
+    queryKey: ["client-reservations", clientId],
+    queryFn: async () => {
+      if (!clientId) return [];
+      
+      const { data: reservations, error } = await supabase
+        .from("reservations")
+        .select(`
+          id,
+          date_entree,
+          date_sortie,
+          montant_total,
+          statut,
+          logement_id
+        `)
+        .eq("client_id", clientId)
+        .order("date_entree", { ascending: false });
+      
+      if (error) throw error;
+
+      // Get logement details
+      const logementIds = reservations?.map(r => r.logement_id).filter(Boolean) || [];
+      const { data: logements } = await supabase
+        .from("logements")
+        .select("id, nom, residence_id")
+        .in("id", logementIds);
+
+      // Get residence details
+      const residenceIds = logements?.map(l => l.residence_id).filter(Boolean) || [];
+      const { data: residences } = await supabase
+        .from("residences")
+        .select("id, nom")
+        .in("id", residenceIds);
+
+      const clientReservations: ClientReservation[] = reservations?.map(r => {
+        const logement = logements?.find(l => l.id === r.logement_id);
+        const residence = residences?.find(res => res.id === logement?.residence_id);
+        return {
+          id: r.id,
+          date_entree: r.date_entree,
+          date_sortie: r.date_sortie,
+          logement_nom: logement?.nom || "-",
+          residence_nom: residence?.nom || "-",
+          montant_total: Number(r.montant_total),
+          statut: r.statut,
+        };
+      }) || [];
+
+      return clientReservations;
+    },
+    enabled: !!clientId,
+  });
+}
+
 export function useClients() {
   return useQuery({
     queryKey: ["clients"],

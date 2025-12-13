@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
   DialogContent,
@@ -31,7 +33,8 @@ import {
   Loader2,
   Pencil,
   Trash2,
-  MoreHorizontal
+  MoreHorizontal,
+  Home
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -50,7 +53,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
-import { useClients, useCreateClient, useUpdateClient, useDeleteClient, ClientWithStats } from "@/hooks/useClients";
+import { useClients, useCreateClient, useUpdateClient, useDeleteClient, useClientReservations, ClientWithStats } from "@/hooks/useClients";
 import { useCanauxAcquisition } from "@/hooks/useFinances";
 import { formatXOF } from "@/lib/currency";
 
@@ -68,6 +71,7 @@ export default function Clients() {
 
   const { data: clients, isLoading } = useClients();
   const { data: canaux } = useCanauxAcquisition();
+  const { data: clientReservations, isLoading: isLoadingReservations } = useClientReservations(selectedClient?.id || null);
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
   const deleteClient = useDeleteClient();
@@ -385,7 +389,7 @@ export default function Clients() {
 
       {/* Client Detail Dialog */}
       <Dialog open={!!selectedClient} onOpenChange={() => setSelectedClient(null)}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Fiche client</DialogTitle>
           </DialogHeader>
@@ -435,13 +439,64 @@ export default function Clients() {
                   <p className="text-sm bg-secondary/50 rounded-lg p-3">{selectedClient.notes}</p>
                 </div>
               )}
+
+              <Separator />
+
+              {/* Historique des réservations */}
+              <div className="space-y-3">
+                <h4 className="font-semibold flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  Historique des séjours
+                </h4>
+                {isLoadingReservations ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : clientReservations && clientReservations.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {clientReservations.map((reservation) => {
+                      const getVariant = (statut: string) => {
+                        switch (statut) {
+                          case "Confirmée": return "success";
+                          case "En attente": return "warning";
+                          case "Annulée": return "destructive";
+                          default: return "default";
+                        }
+                      };
+                      return (
+                        <div 
+                          key={reservation.id} 
+                          className="bg-secondary/30 rounded-lg p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Home className="h-4 w-4 text-muted-foreground" />
+                              <span className="font-medium text-sm">{reservation.logement_nom}</span>
+                              <span className="text-xs text-muted-foreground">({reservation.residence_nom})</span>
+                            </div>
+                            <StatusBadge variant={getVariant(reservation.statut) as any}>{reservation.statut}</StatusBadge>
+                          </div>
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">
+                              {new Date(reservation.date_entree).toLocaleDateString("fr-FR")} → {new Date(reservation.date_sortie).toLocaleDateString("fr-FR")}
+                            </span>
+                            <span className="font-semibold text-success">{formatXOF(reservation.montant_total)}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-4">Aucun séjour enregistré</p>
+                )}
+              </div>
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setSelectedClient(null)}>
               Fermer
             </Button>
-            <Button>
+            <Button onClick={() => { handleEditClient(selectedClient!); setSelectedClient(null); }}>
               Modifier
             </Button>
           </DialogFooter>
