@@ -1,7 +1,7 @@
 import * as React from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, X } from "lucide-react";
 import { DateRange } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
@@ -26,9 +26,30 @@ export function DateRangePicker({
   className,
   placeholder = "Sélectionner une période",
 }: DateRangePickerProps) {
+  const [open, setOpen] = React.useState(false);
+  const [tempRange, setTempRange] = React.useState<DateRange | undefined>(dateRange);
+
+  const handleOpen = (isOpen: boolean) => {
+    if (isOpen) {
+      setTempRange(dateRange);
+    }
+    setOpen(isOpen);
+  };
+
+  const handleApply = () => {
+    onDateRangeChange(tempRange);
+    setOpen(false);
+  };
+
+  const handleClear = () => {
+    onDateRangeChange(undefined);
+    setTempRange(undefined);
+    setOpen(false);
+  };
+
   return (
     <div className={cn("grid gap-2", className)}>
-      <Popover>
+      <Popover open={open} onOpenChange={handleOpen}>
         <PopoverTrigger asChild>
           <Button
             id="date"
@@ -51,19 +72,40 @@ export function DateRangePicker({
             ) : (
               <span>{placeholder}</span>
             )}
+            {dateRange && (
+              <X
+                className="ml-auto h-4 w-4 opacity-50 hover:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleClear();
+                }}
+              />
+            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar
             initialFocus
             mode="range"
-            defaultMonth={dateRange?.from}
-            selected={dateRange}
-            onSelect={onDateRangeChange}
+            defaultMonth={tempRange?.from}
+            selected={tempRange}
+            onSelect={setTempRange}
             numberOfMonths={2}
             locale={fr}
             className="pointer-events-auto"
           />
+          <div className="flex items-center justify-end gap-2 p-3 border-t">
+            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
+              Annuler
+            </Button>
+            <Button 
+              size="sm" 
+              onClick={handleApply}
+              disabled={!tempRange?.from || !tempRange?.to}
+            >
+              Appliquer
+            </Button>
+          </div>
         </PopoverContent>
       </Popover>
     </div>
