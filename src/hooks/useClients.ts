@@ -23,14 +23,26 @@ export function useClients() {
       // Get reservation stats for each client
       const { data: reservations } = await supabase
         .from("reservations")
-        .select("client_id, montant_total");
+        .select("id, client_id, montant_total");
+
+      // Get actual financial entries linked to reservations
+      const { data: entrees } = await supabase
+        .from("entrees")
+        .select("reservation_id, montant");
 
       const clientsWithStats: ClientWithStats[] = clients.map(client => {
         const clientReservations = reservations?.filter(r => r.client_id === client.id) || [];
+        const clientReservationIds = clientReservations.map(r => r.id);
+        
+        // Calculate total revenue from actual financial entries
+        const totalFromEntrees = entrees
+          ?.filter(e => e.reservation_id && clientReservationIds.includes(e.reservation_id))
+          .reduce((sum, e) => sum + Number(e.montant), 0) || 0;
+
         return {
           ...client,
           sejours: clientReservations.length,
-          totalGenere: clientReservations.reduce((sum, r) => sum + Number(r.montant_total), 0),
+          totalGenere: totalFromEntrees,
         };
       });
 
