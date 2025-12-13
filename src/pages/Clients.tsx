@@ -25,54 +25,60 @@ import {
   Plus, 
   Search, 
   User,
-  Mail,
   Phone,
   Calendar,
-  Wallet
+  Wallet,
+  Loader2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-
-// Mock data
-const clients = [
-  { id: "1", nom: "Marie Dupont", telephone: "06 12 34 56 78", email: "marie.dupont@email.com", canal: "Site direct", sejours: 3, totalGenere: 2450, notes: "Cliente fidèle" },
-  { id: "2", nom: "Jean Martin", telephone: "06 23 45 67 89", email: "jean.martin@email.com", canal: "Booking.com", sejours: 2, totalGenere: 1890, notes: "" },
-  { id: "3", nom: "Sophie Bernard", telephone: "06 34 56 78 90", email: "sophie.b@email.com", canal: "Airbnb", sejours: 1, totalGenere: 840, notes: "Préfère les étages élevés" },
-  { id: "4", nom: "Pierre Moreau", telephone: "06 45 67 89 01", email: "p.moreau@email.com", canal: "Direct", sejours: 5, totalGenere: 4200, notes: "VIP - Tarif préférentiel" },
-  { id: "5", nom: "Claire Leroy", telephone: "06 56 78 90 12", email: "claire.leroy@email.com", canal: "Agence Locale", sejours: 2, totalGenere: 1680, notes: "" },
-  { id: "6", nom: "Lucas Petit", telephone: "06 67 89 01 23", email: "lucas.petit@email.com", canal: "Site direct", sejours: 1, totalGenere: 665, notes: "Nouveau client" },
-];
-
-const canaux = [
-  "Site direct",
-  "Booking.com",
-  "Airbnb",
-  "Agence Locale",
-  "Recommandation",
-  "Réseaux sociaux",
-  "Autre"
-];
+import { useClients, useCreateClient, ClientWithStats } from "@/hooks/useClients";
+import { useCanauxAcquisition } from "@/hooks/useFinances";
 
 export default function Clients() {
   const [search, setSearch] = useState("");
   const [canalFilter, setCanalFilter] = useState("all");
   const [openDialog, setOpenDialog] = useState(false);
-  const [selectedClient, setSelectedClient] = useState<typeof clients[0] | null>(null);
+  const [selectedClient, setSelectedClient] = useState<ClientWithStats | null>(null);
+  const [clientForm, setClientForm] = useState({ nom: "", telephone: "", email: "", canal_acquisition: "", notes: "" });
 
-  const filteredClients = clients.filter(c => {
+  const { data: clients, isLoading } = useClients();
+  const { data: canaux } = useCanauxAcquisition();
+  const createClient = useCreateClient();
+
+  const filteredClients = clients?.filter(c => {
     const matchesSearch = c.nom.toLowerCase().includes(search.toLowerCase()) ||
-                          c.email.toLowerCase().includes(search.toLowerCase()) ||
-                          c.telephone.includes(search);
-    const matchesCanal = canalFilter === "all" || c.canal === canalFilter;
+                          (c.email?.toLowerCase().includes(search.toLowerCase()) || false) ||
+                          (c.telephone?.includes(search) || false);
+    const matchesCanal = canalFilter === "all" || c.canal_acquisition === canalFilter;
     return matchesSearch && matchesCanal;
-  });
+  }) || [];
 
-  const handleAddClient = () => {
-    toast({
-      title: "Client ajouté",
-      description: "Le nouveau client a été enregistré avec succès.",
-    });
-    setOpenDialog(false);
+  const handleAddClient = async () => {
+    if (!clientForm.nom) {
+      toast({ variant: "destructive", title: "Erreur", description: "Le nom est obligatoire." });
+      return;
+    }
+    try {
+      await createClient.mutateAsync(clientForm);
+      toast({ title: "Client ajouté", description: "Le nouveau client a été enregistré avec succès." });
+      setOpenDialog(false);
+      setClientForm({ nom: "", telephone: "", email: "", canal_acquisition: "", notes: "" });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter le client." });
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const totalClients = clients?.length || 0;
+  const totalSejours = clients?.reduce((sum, c) => sum + c.sejours, 0) || 0;
+  const totalCA = clients?.reduce((sum, c) => sum + c.totalGenere, 0) || 0;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -96,42 +102,67 @@ export default function Clients() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="nom">Nom complet</Label>
-                <Input id="nom" placeholder="Prénom Nom" />
+                <Label htmlFor="nom">Nom complet *</Label>
+                <Input 
+                  id="nom" 
+                  placeholder="Prénom Nom"
+                  value={clientForm.nom}
+                  onChange={(e) => setClientForm({ ...clientForm, nom: e.target.value })}
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="telephone">Téléphone</Label>
-                  <Input id="telephone" placeholder="06 XX XX XX XX" />
+                  <Input 
+                    id="telephone" 
+                    placeholder="06 XX XX XX XX"
+                    value={clientForm.telephone}
+                    onChange={(e) => setClientForm({ ...clientForm, telephone: e.target.value })}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" placeholder="email@exemple.com" />
+                  <Input 
+                    id="email" 
+                    type="email" 
+                    placeholder="email@exemple.com"
+                    value={clientForm.email}
+                    onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
+                  />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label>Canal d'acquisition</Label>
-                <Select>
+                <Select 
+                  value={clientForm.canal_acquisition}
+                  onValueChange={(value) => setClientForm({ ...clientForm, canal_acquisition: value })}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Comment ce client vous a trouvé ?" />
                   </SelectTrigger>
                   <SelectContent>
-                    {canaux.map(canal => (
-                      <SelectItem key={canal} value={canal}>{canal}</SelectItem>
+                    {canaux?.map(canal => (
+                      <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="notes">Notes internes</Label>
-                <Textarea id="notes" placeholder="Préférences, remarques particulières..." />
+                <Textarea 
+                  id="notes" 
+                  placeholder="Préférences, remarques particulières..."
+                  value={clientForm.notes}
+                  onChange={(e) => setClientForm({ ...clientForm, notes: e.target.value })}
+                />
               </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setOpenDialog(false)}>
                 Annuler
               </Button>
-              <Button onClick={handleAddClient}>
+              <Button onClick={handleAddClient} disabled={createClient.isPending}>
+                {createClient.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Ajouter le client
               </Button>
             </DialogFooter>
@@ -146,21 +177,21 @@ export default function Clients() {
             <User className="h-4 w-4" />
             Total clients
           </div>
-          <p className="text-2xl font-semibold">{clients.length}</p>
+          <p className="text-2xl font-semibold">{totalClients}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
             <Calendar className="h-4 w-4" />
             Séjours totaux
           </div>
-          <p className="text-2xl font-semibold">{clients.reduce((sum, c) => sum + c.sejours, 0)}</p>
+          <p className="text-2xl font-semibold">{totalSejours}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
             <Wallet className="h-4 w-4" />
             CA total clients
           </div>
-          <p className="text-2xl font-semibold">{clients.reduce((sum, c) => sum + c.totalGenere, 0).toLocaleString()} €</p>
+          <p className="text-2xl font-semibold">{totalCA.toLocaleString()} €</p>
         </div>
       </div>
 
@@ -181,72 +212,84 @@ export default function Clients() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous les canaux</SelectItem>
-            {canaux.map(canal => (
-              <SelectItem key={canal} value={canal}>{canal}</SelectItem>
+            {canaux?.map(canal => (
+              <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
       {/* Table */}
-      <DataTable
-        columns={[
-          { 
-            key: "nom", 
-            header: "Client",
-            render: (item) => (
-              <div className="flex items-center gap-3">
-                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center">
-                  <span className="text-sm font-medium text-primary">
-                    {item.nom.split(' ').map(n => n[0]).join('')}
-                  </span>
+      {filteredClients.length > 0 ? (
+        <DataTable
+          columns={[
+            { 
+              key: "nom", 
+              header: "Client",
+              render: (item: ClientWithStats) => (
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center">
+                    <span className="text-sm font-medium text-primary">
+                      {item.nom.split(' ').map(n => n[0]).join('').toUpperCase()}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-medium">{item.nom}</p>
+                    <p className="text-sm text-muted-foreground">{item.email || "-"}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-medium">{item.nom}</p>
-                  <p className="text-sm text-muted-foreground">{item.email}</p>
+              )
+            },
+            { 
+              key: "telephone", 
+              header: "Téléphone",
+              render: (item: ClientWithStats) => (
+                <div className="flex items-center gap-1.5 text-sm">
+                  <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                  {item.telephone || "-"}
                 </div>
-              </div>
-            )
-          },
-          { 
-            key: "telephone", 
-            header: "Téléphone",
-            render: (item) => (
-              <div className="flex items-center gap-1.5 text-sm">
-                <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                {item.telephone}
-              </div>
-            )
-          },
-          { key: "canal", header: "Canal" },
-          { 
-            key: "sejours", 
-            header: "Séjours",
-            render: (item) => (
-              <div className="flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>{item.sejours}</span>
-              </div>
-            )
-          },
-          { 
-            key: "totalGenere", 
-            header: "CA généré",
-            render: (item) => <span className="font-semibold text-success">{item.totalGenere.toLocaleString()} €</span>
-          },
-          { 
-            key: "notes", 
-            header: "Notes",
-            render: (item) => (
-              <span className="text-sm text-muted-foreground truncate max-w-[200px] block">
-                {item.notes || "-"}
-              </span>
-            )
-          },
-        ]}
-        data={filteredClients}
-        onRowClick={(client) => setSelectedClient(client)}
-      />
+              )
+            },
+            { 
+              key: "canal_acquisition", 
+              header: "Canal",
+              render: (item: ClientWithStats) => item.canal_acquisition || "-"
+            },
+            { 
+              key: "sejours", 
+              header: "Séjours",
+              render: (item: ClientWithStats) => (
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>{item.sejours}</span>
+                </div>
+              )
+            },
+            { 
+              key: "totalGenere", 
+              header: "CA généré",
+              render: (item: ClientWithStats) => <span className="font-semibold text-success">{item.totalGenere.toLocaleString()} €</span>
+            },
+            { 
+              key: "notes", 
+              header: "Notes",
+              render: (item: ClientWithStats) => (
+                <span className="text-sm text-muted-foreground truncate max-w-[200px] block">
+                  {item.notes || "-"}
+                </span>
+              )
+            },
+          ]}
+          data={filteredClients}
+          onRowClick={(client) => setSelectedClient(client)}
+        />
+      ) : (
+        <div className="bg-card rounded-xl border border-border p-8 text-center">
+          <User className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+          <p className="text-muted-foreground">Aucun client pour le moment</p>
+          <p className="text-sm text-muted-foreground mt-1">Ajoutez votre premier client pour commencer</p>
+        </div>
+      )}
 
       {/* Client Detail Dialog */}
       <Dialog open={!!selectedClient} onOpenChange={() => setSelectedClient(null)}>
@@ -259,27 +302,29 @@ export default function Clients() {
               <div className="flex items-center gap-4">
                 <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center">
                   <span className="text-lg font-semibold text-primary">
-                    {selectedClient.nom.split(' ').map(n => n[0]).join('')}
+                    {selectedClient.nom.split(' ').map(n => n[0]).join('').toUpperCase()}
                   </span>
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold">{selectedClient.nom}</h3>
-                  <p className="text-sm text-muted-foreground">Client depuis 2024</p>
+                  <p className="text-sm text-muted-foreground">
+                    Client depuis {new Date(selectedClient.created_at).toLocaleDateString("fr-FR", { year: "numeric" })}
+                  </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Email</p>
-                  <p className="text-sm font-medium">{selectedClient.email}</p>
+                  <p className="text-sm font-medium">{selectedClient.email || "-"}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Téléphone</p>
-                  <p className="text-sm font-medium">{selectedClient.telephone}</p>
+                  <p className="text-sm font-medium">{selectedClient.telephone || "-"}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Canal d'acquisition</p>
-                  <p className="text-sm font-medium">{selectedClient.canal}</p>
+                  <p className="text-sm font-medium">{selectedClient.canal_acquisition || "-"}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Nombre de séjours</p>

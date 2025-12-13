@@ -33,39 +33,14 @@ import {
   Search, 
   ArrowUpCircle,
   ArrowDownCircle,
-  Wallet,
-  Calculator
+  Calculator,
+  Loader2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-
-// Mock data
-const entrees = [
-  { id: "1", reservation: "Marie Dupont - LUM-A1", date: "15/01/2025", montant: 595, mode: "Carte bancaire", commentaire: "Paiement complet" },
-  { id: "2", reservation: "Jean Martin - HOR-C1", date: "18/01/2025", montant: 1050, mode: "Virement", commentaire: "" },
-  { id: "3", reservation: "Sophie Bernard - LUM-B1", date: "20/01/2025", montant: 840, mode: "Carte bancaire", commentaire: "Acompte 50%" },
-  { id: "4", reservation: "Claire Leroy - HOR-C2", date: "25/01/2025", montant: 1050, mode: "Espèces", commentaire: "" },
-  { id: "5", reservation: "Lucas Petit - LUM-A2", date: "28/01/2025", montant: 665, mode: "Carte bancaire", commentaire: "" },
-];
-
-const depenses = [
-  { id: "1", type: "Liée à un séjour", categorie: "Ménage", montant: 80, date: "22/01/2025", residence: "Résidence Lumière", commentaire: "Nettoyage fin de séjour" },
-  { id: "2", type: "Non liée", categorie: "Électricité", montant: 450, date: "15/01/2025", residence: "Résidence Lumière", commentaire: "Facture mensuelle" },
-  { id: "3", type: "Liée à un séjour", categorie: "Réparation", montant: 120, date: "18/01/2025", residence: "Résidence Horizon", commentaire: "Plomberie salle de bain" },
-  { id: "4", type: "Non liée", categorie: "Assurance", montant: 280, date: "01/01/2025", residence: "Toutes", commentaire: "Prime trimestrielle" },
-  { id: "5", type: "Liée à un séjour", categorie: "Ménage", montant: 90, date: "25/01/2025", residence: "Résidence Horizon", commentaire: "" },
-];
-
-const categories = [
-  "Ménage",
-  "Réparation",
-  "Électricité",
-  "Eau",
-  "Internet",
-  "Assurance",
-  "Taxes",
-  "Fournitures",
-  "Autre"
-];
+import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
+import { useReservations } from "@/hooks/useReservations";
+import { useResidences } from "@/hooks/useResidences";
+import { format } from "date-fns";
 
 const modesPayment = [
   "Carte bancaire",
@@ -80,35 +55,98 @@ export default function Finances() {
   const [searchDepense, setSearchDepense] = useState("");
   const [openEntreeDialog, setOpenEntreeDialog] = useState(false);
   const [openDepenseDialog, setOpenDepenseDialog] = useState(false);
+  
+  const [entreeForm, setEntreeForm] = useState({
+    reservation_id: "",
+    montant: "",
+    date: new Date().toISOString().split("T")[0],
+    mode_paiement: "",
+    commentaire: "",
+  });
+  
+  const [depenseForm, setDepenseForm] = useState({
+    type_depense: "non_liee",
+    categorie: "",
+    montant: "",
+    date: new Date().toISOString().split("T")[0],
+    residence_id: "",
+    commentaire: "",
+  });
 
-  const totalEntrees = entrees.reduce((sum, e) => sum + e.montant, 0);
-  const totalDepenses = depenses.reduce((sum, d) => sum + d.montant, 0);
+  const { data: entrees, isLoading: loadingEntrees } = useEntrees();
+  const { data: depenses, isLoading: loadingDepenses } = useDepenses();
+  const { data: reservations } = useReservations();
+  const { data: residences } = useResidences();
+  const { data: categories } = useCategoriesDepenses();
+  const createEntree = useCreateEntree();
+  const createDepense = useCreateDepense();
+
+  const totalEntrees = entrees?.reduce((sum, e) => sum + Number(e.montant), 0) || 0;
+  const totalDepenses = depenses?.reduce((sum, d) => sum + Number(d.montant), 0) || 0;
   const resultatNet = totalEntrees - totalDepenses;
 
-  const filteredEntrees = entrees.filter(e => 
-    e.reservation.toLowerCase().includes(searchEntree.toLowerCase())
-  );
+  const filteredEntrees = entrees?.filter(e => {
+    const clientName = e.reservations?.clients?.nom || "";
+    const logementName = e.reservations?.logements?.nom || "";
+    return clientName.toLowerCase().includes(searchEntree.toLowerCase()) ||
+           logementName.toLowerCase().includes(searchEntree.toLowerCase());
+  }) || [];
 
-  const filteredDepenses = depenses.filter(d => 
+  const filteredDepenses = depenses?.filter(d => 
     d.categorie.toLowerCase().includes(searchDepense.toLowerCase()) ||
-    d.residence.toLowerCase().includes(searchDepense.toLowerCase())
-  );
+    (d.residences?.nom?.toLowerCase().includes(searchDepense.toLowerCase()) || false)
+  ) || [];
 
-  const handleAddEntree = () => {
-    toast({
-      title: "Entrée enregistrée",
-      description: "Le paiement a été ajouté avec succès.",
-    });
-    setOpenEntreeDialog(false);
+  const handleAddEntree = async () => {
+    if (!entreeForm.montant || !entreeForm.date) {
+      toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir les champs obligatoires." });
+      return;
+    }
+    try {
+      await createEntree.mutateAsync({
+        reservation_id: entreeForm.reservation_id || null,
+        montant: parseFloat(entreeForm.montant),
+        date: entreeForm.date,
+        mode_paiement: entreeForm.mode_paiement || null,
+        commentaire: entreeForm.commentaire || null,
+      });
+      toast({ title: "Entrée enregistrée", description: "Le paiement a été ajouté avec succès." });
+      setOpenEntreeDialog(false);
+      setEntreeForm({ reservation_id: "", montant: "", date: new Date().toISOString().split("T")[0], mode_paiement: "", commentaire: "" });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter l'entrée." });
+    }
   };
 
-  const handleAddDepense = () => {
-    toast({
-      title: "Dépense enregistrée",
-      description: "La dépense a été ajoutée avec succès.",
-    });
-    setOpenDepenseDialog(false);
+  const handleAddDepense = async () => {
+    if (!depenseForm.categorie || !depenseForm.montant || !depenseForm.date) {
+      toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir les champs obligatoires." });
+      return;
+    }
+    try {
+      await createDepense.mutateAsync({
+        type_depense: depenseForm.type_depense,
+        categorie: depenseForm.categorie,
+        montant: parseFloat(depenseForm.montant),
+        date: depenseForm.date,
+        residence_id: depenseForm.residence_id || null,
+        commentaire: depenseForm.commentaire || null,
+      });
+      toast({ title: "Dépense enregistrée", description: "La dépense a été ajoutée avec succès." });
+      setOpenDepenseDialog(false);
+      setDepenseForm({ type_depense: "non_liee", categorie: "", montant: "", date: new Date().toISOString().split("T")[0], residence_id: "", commentaire: "" });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la dépense." });
+    }
   };
+
+  if (loadingEntrees || loadingDepenses) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -123,7 +161,6 @@ export default function Finances() {
           title="Total des entrées"
           value={`${totalEntrees.toLocaleString()} €`}
           icon={ArrowUpCircle}
-          trend={{ value: 15, isPositive: true }}
         />
         <KpiCard
           title="Total des dépenses"
@@ -134,7 +171,6 @@ export default function Finances() {
           title="Résultat net"
           value={`${resultatNet.toLocaleString()} €`}
           icon={Calculator}
-          trend={{ value: 22, isPositive: true }}
         />
       </div>
 
@@ -178,30 +214,49 @@ export default function Finances() {
                 <div className="space-y-4 py-4">
                   <div className="space-y-2">
                     <Label>Réservation associée</Label>
-                    <Select>
+                    <Select 
+                      value={entreeForm.reservation_id}
+                      onValueChange={(value) => setEntreeForm({ ...entreeForm, reservation_id: value })}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Sélectionner une réservation" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="1">Marie Dupont - LUM-A1</SelectItem>
-                        <SelectItem value="2">Jean Martin - HOR-C1</SelectItem>
-                        <SelectItem value="3">Sophie Bernard - LUM-B1</SelectItem>
+                        {reservations?.map(r => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.clients?.nom} - {r.logements?.nom}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="montant">Montant (€)</Label>
-                      <Input id="montant" type="number" placeholder="0" />
+                      <Label htmlFor="montant">Montant (€) *</Label>
+                      <Input 
+                        id="montant" 
+                        type="number" 
+                        placeholder="0"
+                        value={entreeForm.montant}
+                        onChange={(e) => setEntreeForm({ ...entreeForm, montant: e.target.value })}
+                      />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="date">Date</Label>
-                      <Input id="date" type="date" />
+                      <Label htmlFor="date">Date *</Label>
+                      <Input 
+                        id="date" 
+                        type="date"
+                        value={entreeForm.date}
+                        onChange={(e) => setEntreeForm({ ...entreeForm, date: e.target.value })}
+                      />
                     </div>
                   </div>
                   <div className="space-y-2">
                     <Label>Mode de paiement</Label>
-                    <Select>
+                    <Select 
+                      value={entreeForm.mode_paiement}
+                      onValueChange={(value) => setEntreeForm({ ...entreeForm, mode_paiement: value })}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Sélectionner" />
                       </SelectTrigger>
@@ -214,14 +269,20 @@ export default function Finances() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="commentaire">Commentaire (optionnel)</Label>
-                    <Textarea id="commentaire" placeholder="Notes additionnelles..." />
+                    <Textarea 
+                      id="commentaire" 
+                      placeholder="Notes additionnelles..."
+                      value={entreeForm.commentaire}
+                      onChange={(e) => setEntreeForm({ ...entreeForm, commentaire: e.target.value })}
+                    />
                   </div>
                 </div>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setOpenEntreeDialog(false)}>
                     Annuler
                   </Button>
-                  <Button onClick={handleAddEntree}>
+                  <Button onClick={handleAddEntree} disabled={createEntree.isPending}>
+                    {createEntree.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                     Enregistrer
                   </Button>
                 </DialogFooter>
@@ -229,20 +290,48 @@ export default function Finances() {
             </Dialog>
           </div>
 
-          <DataTable
-            columns={[
-              { key: "reservation", header: "Réservation" },
-              { key: "date", header: "Date" },
-              { 
-                key: "montant", 
-                header: "Montant",
-                render: (item) => <span className="font-semibold text-success">{item.montant} €</span>
-              },
-              { key: "mode", header: "Mode de paiement" },
-              { key: "commentaire", header: "Commentaire" },
-            ]}
-            data={filteredEntrees}
-          />
+          {filteredEntrees.length > 0 ? (
+            <DataTable
+              columns={[
+                { 
+                  key: "reservation", 
+                  header: "Réservation",
+                  render: (item: EntreeWithReservation) => {
+                    if (item.reservations) {
+                      return `${item.reservations.clients?.nom || "N/A"} - ${item.reservations.logements?.nom || "N/A"}`;
+                    }
+                    return "-";
+                  }
+                },
+                { 
+                  key: "date", 
+                  header: "Date",
+                  render: (item: EntreeWithReservation) => format(new Date(item.date), "dd/MM/yyyy")
+                },
+                { 
+                  key: "montant", 
+                  header: "Montant",
+                  render: (item: EntreeWithReservation) => <span className="font-semibold text-success">{Number(item.montant).toLocaleString()} €</span>
+                },
+                { 
+                  key: "mode_paiement", 
+                  header: "Mode de paiement",
+                  render: (item: EntreeWithReservation) => item.mode_paiement || "-"
+                },
+                { 
+                  key: "commentaire", 
+                  header: "Commentaire",
+                  render: (item: EntreeWithReservation) => item.commentaire || "-"
+                },
+              ]}
+              data={filteredEntrees}
+            />
+          ) : (
+            <div className="bg-card rounded-xl border border-border p-8 text-center">
+              <ArrowUpCircle className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+              <p className="text-muted-foreground">Aucune entrée pour le moment</p>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="depenses" className="space-y-4">
@@ -256,16 +345,6 @@ export default function Finances() {
                 className="pl-9"
               />
             </div>
-            <Select defaultValue="all">
-              <SelectTrigger className="w-40">
-                <SelectValue placeholder="Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les types</SelectItem>
-                <SelectItem value="liee">Liée à un séjour</SelectItem>
-                <SelectItem value="nonliee">Non liée</SelectItem>
-              </SelectContent>
-            </Select>
             <Dialog open={openDepenseDialog} onOpenChange={setOpenDepenseDialog}>
               <DialogTrigger asChild>
                 <Button>
@@ -282,64 +361,89 @@ export default function Finances() {
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                   <div className="space-y-2">
-                    <Label>Type de dépense</Label>
-                    <Select>
+                    <Label>Type de dépense *</Label>
+                    <Select 
+                      value={depenseForm.type_depense}
+                      onValueChange={(value) => setDepenseForm({ ...depenseForm, type_depense: value })}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Sélectionner" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="liee">Liée à un séjour</SelectItem>
-                        <SelectItem value="nonliee">Non liée à un séjour</SelectItem>
+                        <SelectItem value="liee_sejour">Liée à un séjour</SelectItem>
+                        <SelectItem value="non_liee">Non liée à un séjour</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label>Catégorie</Label>
-                    <Select>
+                    <Label>Catégorie *</Label>
+                    <Select 
+                      value={depenseForm.categorie}
+                      onValueChange={(value) => setDepenseForm({ ...depenseForm, categorie: value })}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Sélectionner une catégorie" />
                       </SelectTrigger>
                       <SelectContent>
-                        {categories.map(cat => (
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        {categories?.map(cat => (
+                          <SelectItem key={cat.id} value={cat.nom}>{cat.nom}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="montantDep">Montant (€)</Label>
-                      <Input id="montantDep" type="number" placeholder="0" />
+                      <Label htmlFor="montantDep">Montant (€) *</Label>
+                      <Input 
+                        id="montantDep" 
+                        type="number" 
+                        placeholder="0"
+                        value={depenseForm.montant}
+                        onChange={(e) => setDepenseForm({ ...depenseForm, montant: e.target.value })}
+                      />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="dateDep">Date</Label>
-                      <Input id="dateDep" type="date" />
+                      <Label htmlFor="dateDep">Date *</Label>
+                      <Input 
+                        id="dateDep" 
+                        type="date"
+                        value={depenseForm.date}
+                        onChange={(e) => setDepenseForm({ ...depenseForm, date: e.target.value })}
+                      />
                     </div>
                   </div>
                   <div className="space-y-2">
                     <Label>Résidence (si applicable)</Label>
-                    <Select>
+                    <Select 
+                      value={depenseForm.residence_id}
+                      onValueChange={(value) => setDepenseForm({ ...depenseForm, residence_id: value })}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Sélectionner" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">Toutes</SelectItem>
-                        <SelectItem value="1">Résidence Lumière</SelectItem>
-                        <SelectItem value="2">Résidence Horizon</SelectItem>
-                        <SelectItem value="3">Résidence Jardin</SelectItem>
+                        {residences?.map(r => (
+                          <SelectItem key={r.id} value={r.id}>{r.nom}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="commentaireDep">Commentaire (optionnel)</Label>
-                    <Textarea id="commentaireDep" placeholder="Notes additionnelles..." />
+                    <Textarea 
+                      id="commentaireDep" 
+                      placeholder="Notes additionnelles..."
+                      value={depenseForm.commentaire}
+                      onChange={(e) => setDepenseForm({ ...depenseForm, commentaire: e.target.value })}
+                    />
                   </div>
                 </div>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setOpenDepenseDialog(false)}>
                     Annuler
                   </Button>
-                  <Button onClick={handleAddDepense}>
+                  <Button onClick={handleAddDepense} disabled={createDepense.isPending}>
+                    {createDepense.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                     Enregistrer
                   </Button>
                 </DialogFooter>
@@ -347,21 +451,44 @@ export default function Finances() {
             </Dialog>
           </div>
 
-          <DataTable
-            columns={[
-              { key: "categorie", header: "Catégorie" },
-              { key: "type", header: "Type" },
-              { key: "residence", header: "Résidence" },
-              { key: "date", header: "Date" },
-              { 
-                key: "montant", 
-                header: "Montant",
-                render: (item) => <span className="font-semibold text-destructive">-{item.montant} €</span>
-              },
-              { key: "commentaire", header: "Commentaire" },
-            ]}
-            data={filteredDepenses}
-          />
+          {filteredDepenses.length > 0 ? (
+            <DataTable
+              columns={[
+                { key: "categorie", header: "Catégorie" },
+                { 
+                  key: "type_depense", 
+                  header: "Type",
+                  render: (item: DepenseWithResidence) => item.type_depense === "liee_sejour" ? "Liée à un séjour" : "Non liée"
+                },
+                { 
+                  key: "residence", 
+                  header: "Résidence",
+                  render: (item: DepenseWithResidence) => item.residences?.nom || "-"
+                },
+                { 
+                  key: "date", 
+                  header: "Date",
+                  render: (item: DepenseWithResidence) => format(new Date(item.date), "dd/MM/yyyy")
+                },
+                { 
+                  key: "montant", 
+                  header: "Montant",
+                  render: (item: DepenseWithResidence) => <span className="font-semibold text-destructive">-{Number(item.montant).toLocaleString()} €</span>
+                },
+                { 
+                  key: "commentaire", 
+                  header: "Commentaire",
+                  render: (item: DepenseWithResidence) => item.commentaire || "-"
+                },
+              ]}
+              data={filteredDepenses}
+            />
+          ) : (
+            <div className="bg-card rounded-xl border border-border p-8 text-center">
+              <ArrowDownCircle className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+              <p className="text-muted-foreground">Aucune dépense pour le moment</p>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

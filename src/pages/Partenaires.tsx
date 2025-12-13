@@ -28,49 +28,63 @@ import {
   Wallet,
   CheckCircle,
   Clock,
-  CalendarCheck
+  CalendarCheck,
+  Loader2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-
-// Mock data
-const partenaires = [
-  { id: "1", nom: "Booking.com", contact: "partner@booking.com", typeCommission: "Pourcentage", commission: "15%", reservations: 45, caGenere: 32450, commissionDue: 4867, commissionPayee: 3500 },
-  { id: "2", nom: "Airbnb", contact: "host@airbnb.com", typeCommission: "Pourcentage", commission: "12%", reservations: 38, caGenere: 28120, commissionDue: 3374, commissionPayee: 3374 },
-  { id: "3", nom: "Agence Locale", contact: "contact@agence.fr", typeCommission: "Montant fixe", commission: "50€/résa", reservations: 22, caGenere: 18600, commissionDue: 1100, commissionPayee: 800 },
-  { id: "4", nom: "Corporate Solutions", contact: "business@corp.com", typeCommission: "Pourcentage", commission: "10%", reservations: 15, caGenere: 12500, commissionDue: 1250, commissionPayee: 1250 },
-  { id: "5", nom: "Concierge Premium", contact: "service@concierge.fr", typeCommission: "Montant fixe", commission: "75€/résa", reservations: 8, caGenere: 9600, commissionDue: 600, commissionPayee: 450 },
-];
+import { usePartenaires, useCreatePartenaire, PartenaireWithStats } from "@/hooks/usePartenaires";
 
 export default function Partenaires() {
   const [search, setSearch] = useState("");
   const [openDialog, setOpenDialog] = useState(false);
-  const [selectedPartenaire, setSelectedPartenaire] = useState<typeof partenaires[0] | null>(null);
+  const [selectedPartenaire, setSelectedPartenaire] = useState<PartenaireWithStats | null>(null);
+  const [partenaireForm, setPartenaireForm] = useState({
+    nom: "",
+    contact: "",
+    type_commission: "pourcentage",
+    taux_commission: "",
+  });
 
-  const totalCA = partenaires.reduce((sum, p) => sum + p.caGenere, 0);
-  const totalCommissionDue = partenaires.reduce((sum, p) => sum + p.commissionDue, 0);
-  const totalCommissionPayee = partenaires.reduce((sum, p) => sum + p.commissionPayee, 0);
+  const { data: partenaires, isLoading } = usePartenaires();
+  const createPartenaire = useCreatePartenaire();
+
+  const totalCA = partenaires?.reduce((sum, p) => sum + p.caGenere, 0) || 0;
+  const totalCommissionDue = partenaires?.reduce((sum, p) => sum + p.commissionDue, 0) || 0;
+  const totalCommissionPayee = partenaires?.reduce((sum, p) => sum + p.commissionPayee, 0) || 0;
   const commissionEnAttente = totalCommissionDue - totalCommissionPayee;
 
-  const filteredPartenaires = partenaires.filter(p => 
+  const filteredPartenaires = partenaires?.filter(p => 
     p.nom.toLowerCase().includes(search.toLowerCase()) ||
-    p.contact.toLowerCase().includes(search.toLowerCase())
-  );
+    (p.contact?.toLowerCase().includes(search.toLowerCase()) || false)
+  ) || [];
 
-  const handleAddPartenaire = () => {
-    toast({
-      title: "Partenaire ajouté",
-      description: "Le nouveau partenaire a été enregistré avec succès.",
-    });
-    setOpenDialog(false);
+  const handleAddPartenaire = async () => {
+    if (!partenaireForm.nom || !partenaireForm.taux_commission) {
+      toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir tous les champs obligatoires." });
+      return;
+    }
+    try {
+      await createPartenaire.mutateAsync({
+        nom: partenaireForm.nom,
+        contact: partenaireForm.contact || null,
+        type_commission: partenaireForm.type_commission,
+        taux_commission: parseFloat(partenaireForm.taux_commission),
+      });
+      toast({ title: "Partenaire ajouté", description: "Le nouveau partenaire a été enregistré avec succès." });
+      setOpenDialog(false);
+      setPartenaireForm({ nom: "", contact: "", type_commission: "pourcentage", taux_commission: "" });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter le partenaire." });
+    }
   };
 
-  const handlePayCommission = (partenaire: typeof partenaires[0]) => {
-    toast({
-      title: "Commission marquée comme payée",
-      description: `La commission de ${partenaire.nom} a été mise à jour.`,
-    });
-    setSelectedPartenaire(null);
-  };
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -94,16 +108,29 @@ export default function Partenaires() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="nom">Nom du partenaire</Label>
-                <Input id="nom" placeholder="Ex: Booking.com" />
+                <Label htmlFor="nom">Nom du partenaire *</Label>
+                <Input 
+                  id="nom" 
+                  placeholder="Ex: Booking.com"
+                  value={partenaireForm.nom}
+                  onChange={(e) => setPartenaireForm({ ...partenaireForm, nom: e.target.value })}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="contact">Contact</Label>
-                <Input id="contact" placeholder="Email ou téléphone" />
+                <Input 
+                  id="contact" 
+                  placeholder="Email ou téléphone"
+                  value={partenaireForm.contact}
+                  onChange={(e) => setPartenaireForm({ ...partenaireForm, contact: e.target.value })}
+                />
               </div>
               <div className="space-y-2">
-                <Label>Type de commission</Label>
-                <Select>
+                <Label>Type de commission *</Label>
+                <Select 
+                  value={partenaireForm.type_commission}
+                  onValueChange={(value) => setPartenaireForm({ ...partenaireForm, type_commission: value })}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner" />
                   </SelectTrigger>
@@ -114,15 +141,24 @@ export default function Partenaires() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="commission">Valeur de la commission</Label>
-                <Input id="commission" placeholder="Ex: 15% ou 50€" />
+                <Label htmlFor="commission">
+                  {partenaireForm.type_commission === "pourcentage" ? "Taux de commission (%) *" : "Montant fixe (€) *"}
+                </Label>
+                <Input 
+                  id="commission" 
+                  type="number"
+                  placeholder={partenaireForm.type_commission === "pourcentage" ? "Ex: 15" : "Ex: 50"}
+                  value={partenaireForm.taux_commission}
+                  onChange={(e) => setPartenaireForm({ ...partenaireForm, taux_commission: e.target.value })}
+                />
               </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setOpenDialog(false)}>
                 Annuler
               </Button>
-              <Button onClick={handleAddPartenaire}>
+              <Button onClick={handleAddPartenaire} disabled={createPartenaire.isPending}>
+                {createPartenaire.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Ajouter
               </Button>
             </DialogFooter>
@@ -137,7 +173,7 @@ export default function Partenaires() {
             <Handshake className="h-4 w-4" />
             Partenaires actifs
           </div>
-          <p className="text-2xl font-semibold">{partenaires.length}</p>
+          <p className="text-2xl font-semibold">{partenaires?.length || 0}</p>
         </div>
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
@@ -176,82 +212,97 @@ export default function Partenaires() {
       </div>
 
       {/* Table */}
-      <DataTable
-        columns={[
-          { 
-            key: "nom", 
-            header: "Partenaire",
-            render: (item) => (
-              <div className="flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-accent/10 flex items-center justify-center">
-                  <Handshake className="h-4 w-4 text-accent" />
+      {filteredPartenaires.length > 0 ? (
+        <DataTable
+          columns={[
+            { 
+              key: "nom", 
+              header: "Partenaire",
+              render: (item: PartenaireWithStats) => (
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-lg bg-accent/10 flex items-center justify-center">
+                    <Handshake className="h-4 w-4 text-accent" />
+                  </div>
+                  <div>
+                    <p className="font-medium">{item.nom}</p>
+                    <p className="text-sm text-muted-foreground">{item.contact || "-"}</p>
+                  </div>
                 </div>
+              )
+            },
+            { 
+              key: "commission", 
+              header: "Commission",
+              render: (item: PartenaireWithStats) => (
                 <div>
-                  <p className="font-medium">{item.nom}</p>
-                  <p className="text-sm text-muted-foreground">{item.contact}</p>
+                  <p className="font-medium">
+                    {item.type_commission === "pourcentage" ? `${item.taux_commission}%` : `${item.taux_commission} €`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.type_commission === "pourcentage" ? "Pourcentage" : "Montant fixe"}
+                  </p>
                 </div>
-              </div>
-            )
-          },
-          { 
-            key: "commission", 
-            header: "Commission",
-            render: (item) => (
-              <div>
-                <p className="font-medium">{item.commission}</p>
-                <p className="text-xs text-muted-foreground">{item.typeCommission}</p>
-              </div>
-            )
-          },
-          { 
-            key: "reservations", 
-            header: "Réservations",
-            render: (item) => (
-              <div className="flex items-center gap-1.5">
-                <CalendarCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>{item.reservations}</span>
-              </div>
-            )
-          },
-          { 
-            key: "caGenere", 
-            header: "CA généré",
-            render: (item) => <span className="font-medium">{item.caGenere.toLocaleString()} €</span>
-          },
-          { 
-            key: "commissionDue", 
-            header: "Commission due",
-            render: (item) => <span className="font-medium">{item.commissionDue.toLocaleString()} €</span>
-          },
-          { 
-            key: "statut", 
-            header: "Statut",
-            render: (item) => {
-              const reste = item.commissionDue - item.commissionPayee;
-              if (reste === 0) {
-                return <StatusBadge variant="success">Payé</StatusBadge>;
+              )
+            },
+            { 
+              key: "reservations", 
+              header: "Réservations",
+              render: (item: PartenaireWithStats) => (
+                <div className="flex items-center gap-1.5">
+                  <CalendarCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>{item.reservations}</span>
+                </div>
+              )
+            },
+            { 
+              key: "caGenere", 
+              header: "CA généré",
+              render: (item: PartenaireWithStats) => <span className="font-medium">{item.caGenere.toLocaleString()} €</span>
+            },
+            { 
+              key: "commissionDue", 
+              header: "Commission due",
+              render: (item: PartenaireWithStats) => <span className="font-medium">{item.commissionDue.toLocaleString()} €</span>
+            },
+            { 
+              key: "statut", 
+              header: "Statut",
+              render: (item: PartenaireWithStats) => {
+                const reste = item.commissionDue - item.commissionPayee;
+                if (reste === 0 && item.commissionDue > 0) {
+                  return <StatusBadge variant="success">Payé</StatusBadge>;
+                }
+                if (reste > 0) {
+                  return <StatusBadge variant="warning">{reste.toLocaleString()} € restant</StatusBadge>;
+                }
+                return <StatusBadge variant="default">Aucune</StatusBadge>;
               }
-              return <StatusBadge variant="warning">{reste.toLocaleString()} € restant</StatusBadge>;
-            }
-          },
-          {
-            key: "actions",
-            header: "",
-            className: "text-right",
-            render: (item) => (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="h-8 text-xs"
-                onClick={() => setSelectedPartenaire(item)}
-              >
-                Voir détails
-              </Button>
-            )
-          },
-        ]}
-        data={filteredPartenaires}
-      />
+            },
+            {
+              key: "actions",
+              header: "",
+              className: "text-right",
+              render: (item: PartenaireWithStats) => (
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="h-8 text-xs"
+                  onClick={() => setSelectedPartenaire(item)}
+                >
+                  Voir détails
+                </Button>
+              )
+            },
+          ]}
+          data={filteredPartenaires}
+        />
+      ) : (
+        <div className="bg-card rounded-xl border border-border p-8 text-center">
+          <Handshake className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+          <p className="text-muted-foreground">Aucun partenaire pour le moment</p>
+          <p className="text-sm text-muted-foreground mt-1">Ajoutez votre premier partenaire pour commencer</p>
+        </div>
+      )}
 
       {/* Partner Detail Dialog */}
       <Dialog open={!!selectedPartenaire} onOpenChange={() => setSelectedPartenaire(null)}>
@@ -267,18 +318,24 @@ export default function Partenaires() {
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold">{selectedPartenaire.nom}</h3>
-                  <p className="text-sm text-muted-foreground">{selectedPartenaire.contact}</p>
+                  <p className="text-sm text-muted-foreground">{selectedPartenaire.contact || "-"}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Type de commission</p>
-                  <p className="text-sm font-medium">{selectedPartenaire.typeCommission}</p>
+                  <p className="text-sm font-medium">
+                    {selectedPartenaire.type_commission === "pourcentage" ? "Pourcentage" : "Montant fixe"}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Valeur</p>
-                  <p className="text-sm font-medium">{selectedPartenaire.commission}</p>
+                  <p className="text-sm font-medium">
+                    {selectedPartenaire.type_commission === "pourcentage" 
+                      ? `${selectedPartenaire.taux_commission}%` 
+                      : `${selectedPartenaire.taux_commission} €`}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Réservations apportées</p>
@@ -316,7 +373,10 @@ export default function Partenaires() {
               Fermer
             </Button>
             {selectedPartenaire && selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee > 0 && (
-              <Button onClick={() => handlePayCommission(selectedPartenaire)}>
+              <Button onClick={() => {
+                toast({ title: "Commission marquée comme payée", description: `La commission de ${selectedPartenaire.nom} a été mise à jour.` });
+                setSelectedPartenaire(null);
+              }}>
                 Marquer comme payé
               </Button>
             )}
