@@ -79,10 +79,28 @@ export function useUpdateReservation() {
         .select()
         .single();
       if (error) throw error;
+      
+      // If montant_total was updated, also update the linked entree
+      if (updates.montant_total !== undefined) {
+        const { error: entreeError } = await supabase
+          .from("entrees")
+          .update({ 
+            montant: updates.montant_total,
+            date: updates.date_entree || data.date_entree,
+            commentaire: "Entrée mise à jour - Réservation modifiée",
+          })
+          .eq("reservation_id", id);
+        
+        if (entreeError) {
+          console.error("Error updating entree:", entreeError);
+        }
+      }
+      
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["entrees"] });
     },
   });
 }
