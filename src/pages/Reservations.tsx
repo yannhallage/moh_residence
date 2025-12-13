@@ -54,7 +54,8 @@ import { useLogements } from "@/hooks/useLogements";
 import { usePartenaires } from "@/hooks/usePartenaires";
 import { useCreateFacture } from "@/hooks/useFactures";
 import { useProfile } from "@/hooks/useProfile";
-import { differenceInDays, format, isWithinInterval } from "date-fns";
+import { differenceInDays, format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
+import { fr } from "date-fns/locale";
 import { ReservationCalendar } from "@/components/reservations/ReservationCalendar";
 import { formatXOF } from "@/lib/currency";
 import { generateReservationPdf } from "@/lib/generateReservationPdf";
@@ -71,10 +72,18 @@ const getStatusVariant = (status: string) => {
 };
 
 export default function Reservations() {
+  const now = new Date();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [logementFilter, setLogementFilter] = useState("all");
-  const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: startOfMonth(now),
+    to: endOfMonth(now),
+  });
+
+  // Current month label for display
+  const currentMonthLabel = format(now, "MMMM yyyy", { locale: fr });
+  const currentMonthDisplay = currentMonthLabel.charAt(0).toUpperCase() + currentMonthLabel.slice(1);
   const [openDialog, setOpenDialog] = useState(false);
   const [openEditDialog, setOpenEditDialog] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<ReservationWithDetails | null>(null);
@@ -310,7 +319,7 @@ export default function Reservations() {
     <div className="space-y-6 animate-fade-in">
       <PageHeader 
         title="Réservations" 
-        description="Gérez les réservations de vos logements"
+        description={`Gérez les réservations de vos logements — ${currentMonthDisplay}`}
       >
         <Dialog open={openDialog} onOpenChange={setOpenDialog}>
           <DialogTrigger asChild>
