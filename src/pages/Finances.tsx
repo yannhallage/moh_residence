@@ -68,6 +68,7 @@ export default function Finances() {
   const now = new Date();
   const [searchEntree, setSearchEntree] = useState("");
   const [searchDepense, setSearchDepense] = useState("");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(now),
     to: endOfMonth(now),
@@ -151,10 +152,12 @@ export default function Finances() {
     return dateFiltered.filter(e => {
       const clientName = e.reservations?.clients?.nom || "";
       const logementName = e.reservations?.logements?.nom || "";
-      return clientName.toLowerCase().includes(searchEntree.toLowerCase()) ||
+      const matchesSearch = clientName.toLowerCase().includes(searchEntree.toLowerCase()) ||
              logementName.toLowerCase().includes(searchEntree.toLowerCase());
+      const matchesStatus = paymentStatusFilter === "all" || (e as any).statut_paiement === paymentStatusFilter;
+      return matchesSearch && matchesStatus;
     });
-  }, [entrees, dateRange, searchEntree]);
+  }, [entrees, dateRange, searchEntree, paymentStatusFilter]);
 
   const filteredDepenses = useMemo(() => {
     const dateFiltered = filterByDateRange(depenses);
@@ -275,8 +278,8 @@ export default function Finances() {
         </TabsList>
 
         <TabsContent value="entrees" className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
+          <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+            <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Rechercher une entrée..."
@@ -285,6 +288,17 @@ export default function Finances() {
                 className="pl-9"
               />
             </div>
+            <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder="Statut de paiement" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les statuts</SelectItem>
+                <SelectItem value="soldee">Soldée</SelectItem>
+                <SelectItem value="partiellement_payee">Partiellement payée</SelectItem>
+                <SelectItem value="non_payee">Non payée</SelectItem>
+              </SelectContent>
+            </Select>
             <Dialog open={openEntreeDialog} onOpenChange={setOpenEntreeDialog}>
               <DialogTrigger asChild>
                 <Button>
