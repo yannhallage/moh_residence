@@ -39,7 +39,15 @@ import {
   RotateCcw
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
+import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useUpdateEntree, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontal, CheckCircle, Clock, AlertCircle } from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useReservations } from "@/hooks/useReservations";
 import { useResidences } from "@/hooks/useResidences";
 import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
@@ -95,6 +103,34 @@ export default function Finances() {
   const { data: categories } = useCategoriesDepenses();
   const createEntree = useCreateEntree();
   const createDepense = useCreateDepense();
+  const updateEntree = useUpdateEntree();
+
+  const getPaymentStatusLabel = (status: string) => {
+    switch (status) {
+      case "soldee": return "Soldée";
+      case "partiellement_payee": return "Partiellement payée";
+      case "non_payee": 
+      default: return "Non payée";
+    }
+  };
+
+  const getPaymentStatusVariant = (status: string) => {
+    switch (status) {
+      case "soldee": return "success";
+      case "partiellement_payee": return "warning";
+      case "non_payee": 
+      default: return "destructive";
+    }
+  };
+
+  const handleUpdatePaymentStatus = async (entreeId: string, status: string) => {
+    try {
+      await updateEntree.mutateAsync({ id: entreeId, statut_paiement: status });
+      toast({ title: "Statut mis à jour", description: `Le paiement a été marqué comme "${getPaymentStatusLabel(status)}".` });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de mettre à jour le statut." });
+    }
+  };
 
   // Filter by date range
   const filterByDateRange = <T extends { date: string }>(items: T[] | undefined): T[] => {
@@ -370,10 +406,43 @@ export default function Finances() {
                   header: "Mode de paiement",
                   render: (item: EntreeWithReservation) => item.mode_paiement || "-"
                 },
-                { 
-                  key: "commentaire", 
-                  header: "Commentaire",
-                  render: (item: EntreeWithReservation) => item.commentaire || "-"
+                {
+                  key: "statut_paiement",
+                  header: "Statut",
+                  render: (item: EntreeWithReservation) => (
+                    <StatusBadge 
+                      variant={getPaymentStatusVariant((item as any).statut_paiement || "non_payee") as any}
+                    >
+                      {getPaymentStatusLabel((item as any).statut_paiement || "non_payee")}
+                    </StatusBadge>
+                  )
+                },
+                {
+                  key: "actions",
+                  header: "Actions",
+                  render: (item: EntreeWithReservation) => (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "soldee")}>
+                          <CheckCircle className="h-4 w-4 mr-2 text-success" />
+                          Marquer comme Soldée
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "partiellement_payee")}>
+                          <Clock className="h-4 w-4 mr-2 text-warning" />
+                          Marquer Partiellement payée
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "non_payee")}>
+                          <AlertCircle className="h-4 w-4 mr-2 text-destructive" />
+                          Marquer Non payée
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )
                 },
               ]}
               data={filteredEntrees}

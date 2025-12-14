@@ -77,6 +77,25 @@ export function useCreateEntree() {
   });
 }
 
+export function useUpdateEntree() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: Partial<Entree> & { id: string }) => {
+      const { data, error } = await supabase
+        .from("entrees")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["entrees"] });
+    },
+  });
+}
+
 export function useCreateDepense() {
   const queryClient = useQueryClient();
   return useMutation({
