@@ -207,13 +207,20 @@ export default function Clients() {
                   value={clientForm.canal_acquisition}
                   onValueChange={(value) => setClientForm({ ...clientForm, canal_acquisition: value })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="bg-background">
                     <SelectValue placeholder="Comment ce client vous a trouvé ?" />
                   </SelectTrigger>
-                  <SelectContent>
-                    {canaux?.map(canal => (
-                      <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
-                    ))}
+                  <SelectContent className="bg-popover z-50">
+                    {canaux && canaux.length > 0 ? (
+                      canaux.map(canal => (
+                        <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
+                      ))
+                    ) : (
+                      <div className="px-2 py-3 text-sm text-muted-foreground text-center">
+                        Aucun canal configuré.<br />
+                        <span className="text-xs">Ajoutez-en dans Paramètres.</span>
+                      </div>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -549,13 +556,20 @@ export default function Clients() {
                 value={editForm.canal_acquisition}
                 onValueChange={(value) => setEditForm({ ...editForm, canal_acquisition: value })}
               >
-                <SelectTrigger>
+                <SelectTrigger className="bg-background">
                   <SelectValue placeholder="Comment ce client vous a trouvé ?" />
                 </SelectTrigger>
-                <SelectContent>
-                  {canaux?.map(canal => (
-                    <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
-                  ))}
+                <SelectContent className="bg-popover z-50">
+                  {canaux && canaux.length > 0 ? (
+                    canaux.map(canal => (
+                      <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
+                    ))
+                  ) : (
+                    <div className="px-2 py-3 text-sm text-muted-foreground text-center">
+                      Aucun canal configuré.<br />
+                      <span className="text-xs">Ajoutez-en dans Paramètres.</span>
+                    </div>
+                  )}
                 </SelectContent>
               </Select>
             </div>
