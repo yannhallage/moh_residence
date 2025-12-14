@@ -115,6 +115,8 @@ export function useCreateEntree() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["entrees"] });
       queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
     },
   });
 }
@@ -134,6 +136,9 @@ export function useUpdateEntree() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["entrees"] });
+      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
     },
   });
 }
@@ -156,6 +161,7 @@ export function useCreateDepense() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["depenses"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
     },
   });
 }
