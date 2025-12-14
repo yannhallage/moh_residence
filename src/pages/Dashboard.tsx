@@ -5,6 +5,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { ClientReceivablesTable } from "@/components/dashboard/ClientReceivablesTable";
 import { 
   CalendarCheck, 
   TrendingUp, 
@@ -13,7 +14,8 @@ import {
   Calculator,
   Filter,
   Building2,
-  Loader2
+  Loader2,
+  CreditCard
 } from "lucide-react";
 import {
   Select,
@@ -391,6 +393,15 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
         </div>
+      </div>
+
+      {/* Client Receivables Summary */}
+      <div className="bg-card rounded-xl border border-border p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <CreditCard className="h-5 w-5 text-primary" />
+          <h3 className="text-base font-semibold">Synthèse des créances clients</h3>
+        </div>
+        <ClientReceivablesTable />
       </div>
 
       {/* Top Partners and Recent Reservations */}
