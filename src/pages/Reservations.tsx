@@ -105,6 +105,7 @@ export default function Reservations() {
     date_sortie: "",
     partenaire_id: "",
     prix_journalier: "",
+    montant_avance: "",
   });
 
   // Calculate duration and total amount for new reservation
@@ -198,6 +199,7 @@ export default function Reservations() {
       date_sortie: reservation.date_sortie,
       partenaire_id: reservation.partenaire_id || "",
       prix_journalier: String(reservation.prix_journalier || 0),
+      montant_avance: String((reservation as any).montant_avance || 0),
     });
     setOpenEditDialog(true);
   };
@@ -216,6 +218,8 @@ export default function Reservations() {
       return;
     }
 
+    const montantAvance = editForm.montant_avance ? parseFloat(editForm.montant_avance) : 0;
+
     try {
       await updateReservation.mutateAsync({
         id: editingReservation.id,
@@ -226,6 +230,7 @@ export default function Reservations() {
         partenaire_id: editForm.partenaire_id || null,
         montant_total: montantTotalEdit,
         prix_journalier: prixJournalier,
+        montant_avance: montantAvance,
       });
       toast({ title: "Réservation modifiée", description: "La réservation et l'entrée financière ont été mises à jour." });
       setOpenEditDialog(false);
@@ -636,6 +641,27 @@ export default function Reservations() {
                 <span className="font-medium text-primary">{formatXOF(item.montant_total || 0)}</span>
               )
             },
+            {
+              key: "avance",
+              header: "Avance",
+              render: (item: ReservationWithDetails) => {
+                const avance = (item as any).montant_avance || 0;
+                return <span className="text-success">{formatXOF(avance)}</span>;
+              }
+            },
+            {
+              key: "reste",
+              header: "Reste à payer",
+              render: (item: ReservationWithDetails) => {
+                const avance = (item as any).montant_avance || 0;
+                const reste = (item.montant_total || 0) - avance;
+                return (
+                  <span className={reste > 0 ? "font-medium text-warning" : "text-success"}>
+                    {formatXOF(reste)}
+                  </span>
+                );
+              }
+            },
             { 
               key: "statut", 
               header: "Statut",
@@ -892,16 +918,29 @@ export default function Reservations() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit_prix_journalier">Prix journalier (FCFA) *</Label>
-              <Input 
-                id="edit_prix_journalier" 
-                type="number"
-                min="0"
-                placeholder="Ex: 25000"
-                value={editForm.prix_journalier}
-                onChange={(e) => setEditForm({ ...editForm, prix_journalier: e.target.value })}
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit_prix_journalier">Prix journalier (FCFA) *</Label>
+                <Input 
+                  id="edit_prix_journalier" 
+                  type="number"
+                  min="0"
+                  placeholder="Ex: 25000"
+                  value={editForm.prix_journalier}
+                  onChange={(e) => setEditForm({ ...editForm, prix_journalier: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit_montant_avance">Avance (FCFA)</Label>
+                <Input 
+                  id="edit_montant_avance" 
+                  type="number"
+                  min="0"
+                  placeholder="Ex: 10000"
+                  value={editForm.montant_avance}
+                  onChange={(e) => setEditForm({ ...editForm, montant_avance: e.target.value })}
+                />
+              </div>
             </div>
             {dureeEdit > 0 && editForm.prix_journalier && (
               <div className="bg-muted/50 rounded-lg p-4 space-y-2">
@@ -917,6 +956,18 @@ export default function Reservations() {
                   <span className="font-medium">Montant total</span>
                   <span className="font-bold text-primary">{formatXOF(montantTotalEdit)}</span>
                 </div>
+                {editForm.montant_avance && parseFloat(editForm.montant_avance) > 0 && (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Avance versée</span>
+                      <span className="font-medium text-success">{formatXOF(parseFloat(editForm.montant_avance))}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Reste à payer</span>
+                      <span className="font-medium text-warning">{formatXOF(montantTotalEdit - parseFloat(editForm.montant_avance))}</span>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
