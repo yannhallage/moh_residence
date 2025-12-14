@@ -96,6 +96,7 @@ export default function Reservations() {
     date_sortie: "",
     partenaire_id: "",
     prix_journalier: "",
+    montant_avance: "",
   });
   const [editForm, setEditForm] = useState({
     client_id: "",
@@ -167,6 +168,8 @@ export default function Reservations() {
       return;
     }
 
+    const montantAvance = reservationForm.montant_avance ? parseFloat(reservationForm.montant_avance) : 0;
+
     try {
       await createReservation.mutateAsync({
         client_id: reservationForm.client_id,
@@ -176,10 +179,11 @@ export default function Reservations() {
         partenaire_id: reservationForm.partenaire_id || null,
         montant_total: montantTotalCalcule,
         prix_journalier: prixJournalier,
+        montant_avance: montantAvance,
       });
       toast({ title: "Réservation créée", description: "La réservation et l'entrée financière ont été enregistrées." });
       setOpenDialog(false);
-      setReservationForm({ client_id: "", logement_id: "", date_entree: "", date_sortie: "", partenaire_id: "", prix_journalier: "" });
+      setReservationForm({ client_id: "", logement_id: "", date_entree: "", date_sortie: "", partenaire_id: "", prix_journalier: "", montant_avance: "" });
     } catch (error) {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de créer la réservation." });
     }
@@ -420,16 +424,29 @@ export default function Reservations() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="prix_journalier">Prix journalier (FCFA) *</Label>
-                <Input 
-                  id="prix_journalier" 
-                  type="number"
-                  min="0"
-                  placeholder="Ex: 25000"
-                  value={reservationForm.prix_journalier}
-                  onChange={(e) => setReservationForm({ ...reservationForm, prix_journalier: e.target.value })}
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="prix_journalier">Prix journalier (FCFA) *</Label>
+                  <Input 
+                    id="prix_journalier" 
+                    type="number"
+                    min="0"
+                    placeholder="Ex: 25000"
+                    value={reservationForm.prix_journalier}
+                    onChange={(e) => setReservationForm({ ...reservationForm, prix_journalier: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="montant_avance">Avance (FCFA)</Label>
+                  <Input 
+                    id="montant_avance" 
+                    type="number"
+                    min="0"
+                    placeholder="Ex: 10000"
+                    value={reservationForm.montant_avance}
+                    onChange={(e) => setReservationForm({ ...reservationForm, montant_avance: e.target.value })}
+                  />
+                </div>
               </div>
               {dureeReservation > 0 && reservationForm.prix_journalier && (
                 <div className="bg-muted/50 rounded-lg p-4 space-y-2">
@@ -445,6 +462,18 @@ export default function Reservations() {
                     <span className="font-medium">Montant total</span>
                     <span className="font-bold text-primary">{formatXOF(montantTotalCalcule)}</span>
                   </div>
+                  {reservationForm.montant_avance && parseFloat(reservationForm.montant_avance) > 0 && (
+                    <>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Avance versée</span>
+                        <span className="font-medium text-success">{formatXOF(parseFloat(reservationForm.montant_avance))}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Reste à payer</span>
+                        <span className="font-medium text-warning">{formatXOF(montantTotalCalcule - parseFloat(reservationForm.montant_avance))}</span>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>

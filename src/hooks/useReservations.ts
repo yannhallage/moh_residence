@@ -33,29 +33,36 @@ export function useReservations() {
 export function useCreateReservation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (reservation: ReservationInsert) => {
+    mutationFn: async (reservation: ReservationInsert & { montant_avance?: number }) => {
       // Get current user
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
       
-      // Create the reservation
+      const montantAvance = reservation.montant_avance || 0;
+      
+      // Create the reservation with advance amount
       const { data, error } = await supabase
         .from("reservations")
-        .insert({ ...reservation, user_id: user.id })
+        .insert({ 
+          ...reservation, 
+          user_id: user.id,
+          montant_avance: montantAvance,
+        })
         .select()
         .single();
       if (error) throw error;
       
-      // Automatically create an entry in "entrees" for the reservation amount
-      if (data && data.montant_total > 0) {
+      // Create entry for the advance payment if provided
+      if (data && montantAvance > 0) {
         const { error: entreeError } = await supabase
           .from("entrees")
           .insert({
             reservation_id: data.id,
-            montant: data.montant_total,
+            montant: montantAvance,
             date: data.date_entree,
             mode_paiement: "Espèces",
-            commentaire: "Entrée automatique - Réservation créée",
+            commentaire: "Avance sur réservation",
+            statut_paiement: montantAvance >= data.montant_total ? "soldee" : "partiellement_payee",
             user_id: user.id,
           });
         if (entreeError) {

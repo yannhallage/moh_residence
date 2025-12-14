@@ -155,6 +155,7 @@ export type Database = {
           mode_paiement: string | null
           montant: number
           reservation_id: string | null
+          statut_paiement: string
           user_id: string | null
         }
         Insert: {
@@ -165,6 +166,7 @@ export type Database = {
           mode_paiement?: string | null
           montant?: number
           reservation_id?: string | null
+          statut_paiement?: string
           user_id?: string | null
         }
         Update: {
@@ -175,6 +177,7 @@ export type Database = {
           mode_paiement?: string | null
           montant?: number
           reservation_id?: string | null
+          statut_paiement?: string
           user_id?: string | null
         }
         Relationships: [
@@ -370,6 +373,7 @@ export type Database = {
           date_sortie: string
           id: string
           logement_id: string | null
+          montant_avance: number
           montant_total: number
           partenaire_id: string | null
           prix_journalier: number
@@ -384,6 +388,7 @@ export type Database = {
           date_sortie: string
           id?: string
           logement_id?: string | null
+          montant_avance?: number
           montant_total?: number
           partenaire_id?: string | null
           prix_journalier?: number
@@ -398,6 +403,7 @@ export type Database = {
           date_sortie?: string
           id?: string
           logement_id?: string | null
+          montant_avance?: number
           montant_total?: number
           partenaire_id?: string | null
           prix_journalier?: number
