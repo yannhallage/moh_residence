@@ -59,29 +59,26 @@ export function useCreateEntree() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (entree: EntreeInsert) => {
-      // Get current user
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
       
-      // Calculate payment status based on history if reservation is linked
       let statut_paiement = "non_payee";
+      let totalPaid = Number(entree.montant);
       
       if (entree.reservation_id) {
-        // Get reservation total
         const { data: reservation } = await supabase
           .from("reservations")
           .select("montant_total")
           .eq("id", entree.reservation_id)
           .single();
         
-        // Get existing payments for this reservation
         const { data: existingEntrees } = await supabase
           .from("entrees")
           .select("montant")
           .eq("reservation_id", entree.reservation_id);
         
         if (reservation) {
-          const totalPaid = (existingEntrees || []).reduce((sum, e) => sum + Number(e.montant), 0) + Number(entree.montant);
+          totalPaid = (existingEntrees || []).reduce((sum, e) => sum + Number(e.montant), 0) + Number(entree.montant);
           const montantTotal = Number(reservation.montant_total);
           
           if (totalPaid >= montantTotal) {
@@ -99,18 +96,25 @@ export function useCreateEntree() {
         .single();
       if (error) throw error;
       
-      // Update all entries for this reservation with the correct status
+      // Sync: Update all entries status and reservation advance
       if (entree.reservation_id) {
         await supabase
           .from("entrees")
           .update({ statut_paiement })
           .eq("reservation_id", entree.reservation_id);
+        
+        // Update reservation montant_avance with total paid
+        await supabase
+          .from("reservations")
+          .update({ montant_avance: totalPaid })
+          .eq("id", entree.reservation_id);
       }
       
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["entrees"] });
+      queryClient.invalidateQueries({ queryKey: ["reservations"] });
     },
   });
 }

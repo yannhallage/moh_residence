@@ -92,21 +92,27 @@ export function useUpdateReservation() {
         .single();
       if (error) throw error;
       
-      // If montant_total was updated, also update the linked entree
-      if (updates.montant_total !== undefined) {
-        const { error: entreeError } = await supabase
-          .from("entrees")
-          .update({ 
-            montant: updates.montant_total,
-            date: updates.date_entree || data.date_entree,
-            commentaire: "Entrée mise à jour - Réservation modifiée",
-          })
-          .eq("reservation_id", id);
-        
-        if (entreeError) {
-          console.error("Error updating entree:", entreeError);
-        }
+      // Recalculate payment status based on total payments
+      const { data: existingEntrees } = await supabase
+        .from("entrees")
+        .select("montant")
+        .eq("reservation_id", id);
+      
+      const totalPaid = (existingEntrees || []).reduce((sum, e) => sum + Number(e.montant), 0);
+      const montantTotal = Number(data.montant_total);
+      
+      let statut_paiement = "non_payee";
+      if (totalPaid >= montantTotal) {
+        statut_paiement = "soldee";
+      } else if (totalPaid > 0) {
+        statut_paiement = "partiellement_payee";
       }
+      
+      // Update all linked entries with new status
+      await supabase
+        .from("entrees")
+        .update({ statut_paiement })
+        .eq("reservation_id", id);
       
       return data;
     },
