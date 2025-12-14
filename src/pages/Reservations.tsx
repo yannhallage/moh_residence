@@ -273,6 +273,7 @@ export default function Reservations() {
         dateSortie: reservation.date_sortie,
         prixJournalier: reservation.prix_journalier || 0,
         montantTotal: reservation.montant_total || 0,
+        montantAvance: reservation.montant_avance || 0,
         logementNom: reservation.logements?.nom || "Logement inconnu",
         residenceNom: logement?.residences?.nom,
         entrepriseNom: profile?.company_name || undefined,

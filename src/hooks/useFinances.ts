@@ -63,12 +63,50 @@ export function useCreateEntree() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
       
+      // Calculate payment status based on history if reservation is linked
+      let statut_paiement = "non_payee";
+      
+      if (entree.reservation_id) {
+        // Get reservation total
+        const { data: reservation } = await supabase
+          .from("reservations")
+          .select("montant_total")
+          .eq("id", entree.reservation_id)
+          .single();
+        
+        // Get existing payments for this reservation
+        const { data: existingEntrees } = await supabase
+          .from("entrees")
+          .select("montant")
+          .eq("reservation_id", entree.reservation_id);
+        
+        if (reservation) {
+          const totalPaid = (existingEntrees || []).reduce((sum, e) => sum + Number(e.montant), 0) + Number(entree.montant);
+          const montantTotal = Number(reservation.montant_total);
+          
+          if (totalPaid >= montantTotal) {
+            statut_paiement = "soldee";
+          } else if (totalPaid > 0) {
+            statut_paiement = "partiellement_payee";
+          }
+        }
+      }
+      
       const { data, error } = await supabase
         .from("entrees")
-        .insert({ ...entree, user_id: user.id })
+        .insert({ ...entree, user_id: user.id, statut_paiement })
         .select()
         .single();
       if (error) throw error;
+      
+      // Update all entries for this reservation with the correct status
+      if (entree.reservation_id) {
+        await supabase
+          .from("entrees")
+          .update({ statut_paiement })
+          .eq("reservation_id", entree.reservation_id);
+      }
+      
       return data;
     },
     onSuccess: () => {
