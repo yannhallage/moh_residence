@@ -10,6 +10,7 @@ interface ReservationPdfData {
   dateSortie: string;
   prixJournalier: number;
   montantTotal: number;
+  montantAvance?: number;
   logementNom: string;
   residenceNom?: string;
   entrepriseNom?: string;
@@ -17,6 +18,16 @@ interface ReservationPdfData {
   entrepriseSiret?: string;
   conditionsGenerales?: string;
   logoUrl?: string;
+}
+
+// Generate PDF filename with nomenclature: BR00001141225
+function generatePdfFilename(numeroFacture: number): string {
+  const now = new Date();
+  const day = String(now.getDate()).padStart(2, "0");
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const year = String(now.getFullYear()).slice(-2);
+  const orderNumber = String(numeroFacture).padStart(5, "0");
+  return `BR${orderNumber}${day}${month}${year}.pdf`;
 }
 
 async function loadImage(url: string): Promise<string | null> {
@@ -147,26 +158,50 @@ export async function generateReservationPdf(data: ReservationPdfData): Promise<
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.text("Description", 25, yPos);
-  doc.text("Qté", 100, yPos);
-  doc.text("Prix unitaire", 120, yPos);
+  doc.text("Qté", 90, yPos);
+  doc.text("Prix unit.", 115, yPos);
   doc.text("Total", pageWidth - 25, yPos, { align: "right" });
   
   yPos += 12;
   doc.setFont("helvetica", "normal");
   doc.text("Hébergement", 25, yPos);
-  doc.text(`${duree}`, 100, yPos);
-  doc.text(formatXOF(data.prixJournalier), 120, yPos);
+  doc.text(`${duree} nuit${duree > 1 ? "s" : ""}`, 90, yPos);
+  doc.text(formatXOF(data.prixJournalier), 115, yPos);
   doc.text(formatXOF(data.montantTotal), pageWidth - 25, yPos, { align: "right" });
   
-  // Total
-  yPos += 15;
-  doc.setDrawColor(200);
-  doc.line(20, yPos - 5, pageWidth - 20, yPos - 5);
+  // Subtotal line
+  yPos += 10;
+  doc.setDrawColor(220);
+  doc.line(20, yPos - 2, pageWidth - 20, yPos - 2);
   
-  doc.setFontSize(12);
+  // Montant total
+  yPos += 8;
   doc.setFont("helvetica", "bold");
-  doc.text("MONTANT TOTAL:", 100, yPos);
+  doc.text("Montant total:", 25, yPos);
   doc.text(formatXOF(data.montantTotal), pageWidth - 25, yPos, { align: "right" });
+  
+  // Avance if applicable
+  if (data.montantAvance && data.montantAvance > 0) {
+    yPos += 8;
+    doc.setFont("helvetica", "normal");
+    doc.text("Avance versée:", 25, yPos);
+    doc.text(`- ${formatXOF(data.montantAvance)}`, pageWidth - 25, yPos, { align: "right" });
+    
+    const resteAPayer = data.montantTotal - data.montantAvance;
+    yPos += 8;
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(resteAPayer > 0 ? 180 : 0, resteAPayer > 0 ? 80 : 128, resteAPayer > 0 ? 80 : 0);
+    doc.text("Reste à payer:", 25, yPos);
+    doc.text(formatXOF(Math.max(0, resteAPayer)), pageWidth - 25, yPos, { align: "right" });
+    doc.setTextColor(0);
+  }
+  
+  // Final separator
+  yPos += 10;
+  doc.setDrawColor(100);
+  doc.setLineWidth(0.5);
+  doc.line(20, yPos, pageWidth - 20, yPos);
+  doc.setLineWidth(0.2);
   
   // Conditions générales
   if (data.conditionsGenerales) {
@@ -205,6 +240,6 @@ export async function generateReservationPdf(data: ReservationPdfData): Promise<
   doc.setTextColor(128);
   doc.text("Ce document fait office de bon de réservation et de facture.", pageWidth / 2, footerY, { align: "center" });
   
-  // Save the PDF
-  doc.save(`bon-reservation-${String(data.numeroFacture).padStart(6, "0")}.pdf`);
+  // Save the PDF with new nomenclature
+  doc.save(generatePdfFilename(data.numeroFacture));
 }
