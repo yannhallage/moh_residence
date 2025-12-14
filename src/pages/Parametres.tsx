@@ -27,37 +27,30 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { useProfile, useUpdateProfile, useUploadLogo, useDeleteLogo } from "@/hooks/useProfile";
-
-// Mock data
-const categoriesDepenses = [
-  "Ménage",
-  "Réparation",
-  "Électricité",
-  "Eau",
-  "Internet",
-  "Assurance",
-  "Taxes",
-  "Fournitures"
-];
-
-const canauxAcquisition = [
-  "Site direct",
-  "Booking.com",
-  "Airbnb",
-  "Agence Locale",
-  "Recommandation",
-  "Réseaux sociaux"
-];
+import { 
+  useCategoriesDepenses, 
+  useCreateCategorieDepense, 
+  useDeleteCategorieDepense,
+  useCanauxAcquisition,
+  useCreateCanalAcquisition,
+  useDeleteCanalAcquisition
+} from "@/hooks/useFinances";
 
 export default function Parametres() {
-  const { data: profile, isLoading } = useProfile();
+  const { data: profile, isLoading: isLoadingProfile } = useProfile();
+  const { data: categoriesData, isLoading: isLoadingCategories } = useCategoriesDepenses();
+  const { data: canauxData, isLoading: isLoadingCanaux } = useCanauxAcquisition();
+  
   const updateProfile = useUpdateProfile();
   const uploadLogo = useUploadLogo();
   const deleteLogo = useDeleteLogo();
+  const createCategorie = useCreateCategorieDepense();
+  const deleteCategorie = useDeleteCategorieDepense();
+  const createCanal = useCreateCanalAcquisition();
+  const deleteCanal = useDeleteCanalAcquisition();
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  const [categories, setCategories] = useState(categoriesDepenses);
-  const [canaux, setCanaux] = useState(canauxAcquisition);
   const [newCategory, setNewCategory] = useState("");
   const [newCanal, setNewCanal] = useState("");
   const [tauxCommission, setTauxCommission] = useState("15");
@@ -80,42 +73,94 @@ export default function Parametres() {
     }
   }, [profile]);
 
-  const handleAddCategory = () => {
-    if (newCategory.trim() && !categories.includes(newCategory.trim())) {
-      setCategories([...categories, newCategory.trim()]);
+  const handleAddCategory = async () => {
+    if (!newCategory.trim()) return;
+    
+    // Check if category already exists
+    if (categoriesData?.some(c => c.nom.toLowerCase() === newCategory.trim().toLowerCase())) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Cette catégorie existe déjà.",
+      });
+      return;
+    }
+    
+    try {
+      await createCategorie.mutateAsync(newCategory.trim());
       setNewCategory("");
       toast({
         title: "Catégorie ajoutée",
         description: `"${newCategory.trim()}" a été ajoutée aux catégories de dépenses.`,
       });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible d'ajouter la catégorie.",
+      });
     }
   };
 
-  const handleRemoveCategory = (cat: string) => {
-    setCategories(categories.filter(c => c !== cat));
-    toast({
-      title: "Catégorie supprimée",
-      description: `"${cat}" a été retirée des catégories.`,
-    });
+  const handleRemoveCategory = async (id: string, nom: string) => {
+    try {
+      await deleteCategorie.mutateAsync(id);
+      toast({
+        title: "Catégorie supprimée",
+        description: `"${nom}" a été retirée des catégories.`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de supprimer la catégorie.",
+      });
+    }
   };
 
-  const handleAddCanal = () => {
-    if (newCanal.trim() && !canaux.includes(newCanal.trim())) {
-      setCanaux([...canaux, newCanal.trim()]);
+  const handleAddCanal = async () => {
+    if (!newCanal.trim()) return;
+    
+    // Check if canal already exists
+    if (canauxData?.some(c => c.nom.toLowerCase() === newCanal.trim().toLowerCase())) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Ce canal existe déjà.",
+      });
+      return;
+    }
+    
+    try {
+      await createCanal.mutateAsync(newCanal.trim());
       setNewCanal("");
       toast({
         title: "Canal ajouté",
         description: `"${newCanal.trim()}" a été ajouté aux canaux d'acquisition.`,
       });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible d'ajouter le canal.",
+      });
     }
   };
 
-  const handleRemoveCanal = (canal: string) => {
-    setCanaux(canaux.filter(c => c !== canal));
-    toast({
-      title: "Canal supprimé",
-      description: `"${canal}" a été retiré des canaux.`,
-    });
+  const handleRemoveCanal = async (id: string, nom: string) => {
+    try {
+      await deleteCanal.mutateAsync(id);
+      toast({
+        title: "Canal supprimé",
+        description: `"${nom}" a été retiré des canaux.`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de supprimer le canal.",
+      });
+    }
   };
 
   const handleSaveEntreprise = async () => {
@@ -217,6 +262,8 @@ export default function Parametres() {
       });
     }
   };
+
+  const isLoading = isLoadingProfile || isLoadingCategories || isLoadingCanaux;
 
   if (isLoading) {
     return (
@@ -335,17 +382,21 @@ export default function Parametres() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {categories.map(cat => (
-                <Badge key={cat} variant="secondary" className="gap-1.5 py-1.5 px-3">
-                  {cat}
-                  <button 
-                    onClick={() => handleRemoveCategory(cat)}
-                    className="ml-1 hover:text-destructive transition-colors"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
+              {categoriesData && categoriesData.length > 0 ? (
+                categoriesData.map(cat => (
+                  <Badge key={cat.id} variant="secondary" className="gap-1.5 py-1.5 px-3">
+                    {cat.nom}
+                    <button 
+                      onClick={() => handleRemoveCategory(cat.id, cat.nom)}
+                      className="ml-1 hover:text-destructive transition-colors"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">Aucune catégorie configurée</p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -374,17 +425,21 @@ export default function Parametres() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {canaux.map(canal => (
-                <Badge key={canal} variant="secondary" className="gap-1.5 py-1.5 px-3">
-                  {canal}
-                  <button 
-                    onClick={() => handleRemoveCanal(canal)}
-                    className="ml-1 hover:text-destructive transition-colors"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
+              {canauxData && canauxData.length > 0 ? (
+                canauxData.map(canal => (
+                  <Badge key={canal.id} variant="secondary" className="gap-1.5 py-1.5 px-3">
+                    {canal.nom}
+                    <button 
+                      onClick={() => handleRemoveCanal(canal.id, canal.nom)}
+                      className="ml-1 hover:text-destructive transition-colors"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">Aucun canal configuré</p>
+              )}
             </div>
           </CardContent>
         </Card>

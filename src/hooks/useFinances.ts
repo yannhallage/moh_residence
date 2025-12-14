@@ -180,6 +180,40 @@ export function useCategoriesDepenses() {
   });
 }
 
+export function useCreateCategorieDepense() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (nom: string) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
+      const { data, error } = await supabase
+        .from("categories_depenses")
+        .insert({ nom, user_id: user.id })
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["categories-depenses"] });
+    },
+  });
+}
+
+export function useDeleteCategorieDepense() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("categories_depenses").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["categories-depenses"] });
+    },
+  });
+}
+
 export function useCanauxAcquisition() {
   return useQuery({
     queryKey: ["canaux-acquisition"],
@@ -190,6 +224,40 @@ export function useCanauxAcquisition() {
         .order("nom");
       if (error) throw error;
       return data;
+    },
+  });
+}
+
+export function useCreateCanalAcquisition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (nom: string) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
+      const { data, error } = await supabase
+        .from("canaux_acquisition")
+        .insert({ nom, user_id: user.id })
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["canaux-acquisition"] });
+    },
+  });
+}
+
+export function useDeleteCanalAcquisition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("canaux_acquisition").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["canaux-acquisition"] });
     },
   });
 }
