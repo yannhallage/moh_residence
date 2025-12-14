@@ -321,6 +321,22 @@ export default function Reservations() {
         title="Réservations" 
         description={`Gérez les réservations de vos logements — ${currentMonthDisplay}`}
       >
+        <div className="flex items-center gap-2">
+          <DateRangePicker
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            placeholder="Filtrer par période"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDateRange({ from: startOfMonth(now), to: endOfMonth(now) })}
+            className="whitespace-nowrap"
+          >
+            <RotateCcw className="h-4 w-4 mr-2" />
+            Mois courant
+          </Button>
+        </div>
         <Dialog open={openDialog} onOpenChange={setOpenDialog}>
           <DialogTrigger asChild>
             <Button>

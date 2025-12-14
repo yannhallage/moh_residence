@@ -35,7 +35,8 @@ import {
   ArrowUpCircle,
   ArrowDownCircle,
   Calculator,
-  Loader2
+  Loader2,
+  RotateCcw
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
@@ -188,11 +189,22 @@ export default function Finances() {
         title="Finances" 
         description={`Suivez vos entrées et dépenses — ${currentMonthDisplay}`}
       >
-        <DateRangePicker
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          placeholder="Filtrer par période"
-        />
+        <div className="flex items-center gap-2">
+          <DateRangePicker
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            placeholder="Filtrer par période"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDateRange({ from: startOfMonth(now), to: endOfMonth(now) })}
+            className="whitespace-nowrap"
+          >
+            <RotateCcw className="h-4 w-4 mr-2" />
+            Mois courant
+          </Button>
+        </div>
       </PageHeader>
 
       {/* KPI Cards */}
