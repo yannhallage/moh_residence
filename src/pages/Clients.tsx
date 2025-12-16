@@ -43,21 +43,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { useClients, useCreateClient, useUpdateClient, useDeleteClient, useClientReservations, ClientWithStats } from "@/hooks/useClients";
 import { useCanauxAcquisition } from "@/hooks/useFinances";
 import { formatXOF } from "@/lib/currency";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
+import { PasswordConfirmationDialog } from "@/components/ui/password-confirmation-dialog";
 
 // Validation schema for client forms
 const clientSchema = z.object({
@@ -623,24 +614,14 @@ export default function Clients() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={deleteDialog} onOpenChange={setDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce client ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Cette action est irréversible. Le client "{clientToDelete?.nom}" sera définitivement supprimé.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteClient} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              {deleteClient.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              Supprimer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Password Confirmation Dialog for Delete */}
+      <PasswordConfirmationDialog
+        open={deleteDialog}
+        onOpenChange={setDeleteDialog}
+        onConfirm={handleDeleteClient}
+        title="Supprimer ce client ?"
+        description={`Cette action est irréversible. Le client "${clientToDelete?.nom}" sera définitivement supprimé. Entrez votre mot de passe pour confirmer.`}
+      />
     </div>
   );
 }
