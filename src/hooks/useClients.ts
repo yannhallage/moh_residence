@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Tables, TablesInsert } from "@/integrations/supabase/types";
+import { logActivity } from "@/hooks/useActivityLog";
 
 export type Client = Tables<"clients">;
 export type ClientInsert = Omit<TablesInsert<"clients">, "user_id">;
@@ -130,10 +131,15 @@ export function useCreateClient() {
         .select()
         .single();
       if (error) throw error;
+      
+      // Log activity
+      await logActivity(user.id, 'create', 'client', data.id, data.nom);
+      
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }
@@ -142,6 +148,9 @@ export function useUpdateClient() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<Client> & { id: string }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("clients")
         .update(updates)
@@ -149,10 +158,15 @@ export function useUpdateClient() {
         .select()
         .single();
       if (error) throw error;
+      
+      // Log activity
+      await logActivity(user.id, 'update', 'client', data.id, data.nom);
+      
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }
@@ -160,12 +174,19 @@ export function useUpdateClient() {
 export function useDeleteClient() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, clientName }: { id: string; clientName?: string }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { error } = await supabase.from("clients").delete().eq("id", id);
       if (error) throw error;
+      
+      // Log activity
+      await logActivity(user.id, 'delete', 'client', id, clientName);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Tables, TablesInsert } from "@/integrations/supabase/types";
+import { logActivity } from "@/hooks/useActivityLog";
 
 export type Entree = Tables<"entrees">;
 export type EntreeInsert = Omit<TablesInsert<"entrees">, "user_id">;
@@ -58,12 +59,13 @@ export function useDepenses() {
 export function useCreateEntree() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (entree: EntreeInsert) => {
+    mutationFn: async (entree: EntreeInsert & { clientName?: string }) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
       
       let statut_paiement = "non_payee";
       let totalPaid = Number(entree.montant);
+      const clientName = entree.clientName;
       
       if (entree.reservation_id) {
         const { data: reservation } = await supabase
@@ -110,6 +112,9 @@ export function useCreateEntree() {
           .eq("id", entree.reservation_id);
       }
       
+      // Log activity
+      await logActivity(user.id, 'create', 'entree', data.id, clientName, { montant: data.montant });
+      
       return data;
     },
     onSuccess: () => {
@@ -117,6 +122,7 @@ export function useCreateEntree() {
       queryClient.invalidateQueries({ queryKey: ["reservations"] });
       queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }
@@ -124,7 +130,10 @@ export function useCreateEntree() {
 export function useUpdateEntree() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Entree> & { id: string }) => {
+    mutationFn: async ({ id, clientName, ...updates }: Partial<Entree> & { id: string; clientName?: string }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("entrees")
         .update(updates)
@@ -132,6 +141,10 @@ export function useUpdateEntree() {
         .select()
         .single();
       if (error) throw error;
+      
+      // Log activity
+      await logActivity(user.id, 'payment_update', 'entree', data.id, clientName, { statut_paiement: data.statut_paiement });
+      
       return data;
     },
     onSuccess: () => {
@@ -139,6 +152,7 @@ export function useUpdateEntree() {
       queryClient.invalidateQueries({ queryKey: ["reservations"] });
       queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }
@@ -157,11 +171,16 @@ export function useCreateDepense() {
         .select()
         .single();
       if (error) throw error;
+      
+      // Log activity
+      await logActivity(user.id, 'create', 'depense', data.id, depense.categorie, { montant: data.montant });
+      
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["depenses"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }
