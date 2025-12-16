@@ -39,10 +39,12 @@ import {
   Loader2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { useResidencesWithLogements, useCreateResidence, useDeleteResidence } from "@/hooks/useResidences";
+import { useResidencesWithLogements, useCreateResidence, useDeleteResidence, Residence } from "@/hooks/useResidences";
 import { useLogements, useCreateLogement, useDeleteLogement, LogementWithResidence } from "@/hooks/useLogements";
 import { useResidences } from "@/hooks/useResidences";
 import { formatXOF } from "@/lib/currency";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
+import { useAuth } from "@/contexts/AuthContext";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -66,11 +68,29 @@ export default function Residences() {
   const { data: residencesWithLogements, isLoading: loadingResidences } = useResidencesWithLogements();
   const { data: logements, isLoading: loadingLogements } = useLogements();
   const { data: residences } = useResidences();
+  const { role, permissions } = useRolePermissions();
+  const { user } = useAuth();
   
   const createResidence = useCreateResidence();
   const deleteResidence = useDeleteResidence();
   const createLogement = useCreateLogement();
   const deleteLogement = useDeleteLogement();
+
+  // Check if user can manage a specific residence (admin or owner)
+  const canManageResidence = (residence: Residence & { logements?: any }) => {
+    if (role === 'admin') return true;
+    if (residence.user_id === user?.id) return true;
+    return false;
+  };
+
+  // Check if user can manage a specific logement
+  const canManageLogement = (logement: LogementWithResidence) => {
+    if (role === 'admin') return true;
+    // Find the residence to check ownership
+    const residence = residences?.find(r => r.id === logement.residence_id);
+    if (residence && residence.user_id === user?.id) return true;
+    return false;
+  };
 
   const filteredResidences = residencesWithLogements?.filter(r => 
     r.nom.toLowerCase().includes(searchResidence.toLowerCase()) ||
@@ -174,12 +194,14 @@ export default function Residences() {
               />
             </div>
             <Dialog open={openResidenceDialog} onOpenChange={setOpenResidenceDialog}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Ajouter une résidence
-                </Button>
-              </DialogTrigger>
+              {permissions.canCreateResidence && (
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Ajouter une résidence
+                  </Button>
+                </DialogTrigger>
+              )}
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Nouvelle résidence</DialogTitle>
@@ -237,19 +259,21 @@ export default function Residences() {
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
                       <Building2 className="h-5 w-5 text-primary" />
                     </div>
-                    <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() => handleDeleteResidence(residence.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    {canManageResidence(residence) && (
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteResidence(residence.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                   <h3 className="font-semibold text-lg mb-1">{residence.nom}</h3>
                   <div className="flex items-center text-sm text-muted-foreground mb-2">
@@ -286,12 +310,14 @@ export default function Residences() {
               />
             </div>
             <Dialog open={openLogementDialog} onOpenChange={setOpenLogementDialog}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Ajouter un logement
-                </Button>
-              </DialogTrigger>
+              {permissions.canCreateResidence && (
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Ajouter un logement
+                  </Button>
+                </DialogTrigger>
+              )}
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Nouveau logement</DialogTitle>
@@ -393,19 +419,21 @@ export default function Residences() {
                   header: "",
                   className: "text-right",
                   render: (item: LogementWithResidence) => (
-                    <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() => handleDeleteLogement(item.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    canManageLogement(item) ? (
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteLogement(item.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : null
                   )
                 },
               ]}
