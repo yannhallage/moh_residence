@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSidebar } from "@/contexts/SidebarContext";
 
 const menuItems = [
   { path: "/", label: "Tableau de bord", icon: LayoutDashboard },
@@ -30,22 +30,11 @@ const menuItems = [
 
 export function AppSidebar() {
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const { collapsed, setCollapsed } = useSidebar();
   const { signOut, user } = useAuth();
 
   return (
     <>
-      {/* Mobile overlay */}
-      <div className="md:hidden fixed top-4 left-4 z-50">
-        <Button
-          variant="outline"
-          size="icon"
-          className="bg-card shadow-md"
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          <Menu className="h-5 w-5" />
-        </Button>
-      </div>
 
       {/* Sidebar */}
       <aside

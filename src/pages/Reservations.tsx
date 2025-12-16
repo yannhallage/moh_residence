@@ -524,30 +524,32 @@ export default function Reservations() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <PageHeader 
-        title="Réservations" 
-        description={`Gérez les réservations de vos logements — ${currentMonthDisplay}`}
-      >
-        <div className="flex items-center gap-2">
-          <DateRangePicker
-            dateRange={dateRange}
-            onDateRangeChange={setDateRange}
-            placeholder="Filtrer par période"
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setDateRange({ from: startOfMonth(now), to: endOfMonth(now) })}
-            className="whitespace-nowrap"
-          >
-            <RotateCcw className="h-4 w-4 mr-2" />
-            Mois courant
-          </Button>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <PageHeader 
+          title="Réservations" 
+          description={`Gérez les réservations de vos logements — ${currentMonthDisplay}`}
+        >
+          <div className="flex items-center gap-2">
+            <DateRangePicker
+              dateRange={dateRange}
+              onDateRangeChange={setDateRange}
+              placeholder="Filtrer par période"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDateRange({ from: startOfMonth(now), to: endOfMonth(now) })}
+              className="whitespace-nowrap"
+            >
+              <RotateCcw className="h-4 w-4 mr-2" />
+              Mois courant
+            </Button>
+          </div>
+        </PageHeader>
         <Dialog open={openDialog} onOpenChange={setOpenDialog}>
           {permissions.canCreateReservation && (
             <DialogTrigger asChild>
-              <Button>
+              <Button className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />
                 Nouvelle réservation
               </Button>
@@ -693,7 +695,7 @@ export default function Reservations() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </PageHeader>
+      </div>
 
       {/* Filters and View Toggle */}
       <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
