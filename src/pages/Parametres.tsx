@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { z } from "zod";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,19 @@ import {
   useCreateCanalAcquisition,
   useDeleteCanalAcquisition
 } from "@/hooks/useFinances";
+
+// Validation schema for company information
+const entrepriseSchema = z.object({
+  company_name: z.string().max(255, "Nom trop long (max 255 caractères)").optional().or(z.literal('')),
+  company_address: z.string().max(500, "Adresse trop longue (max 500 caractères)").optional().or(z.literal('')),
+  company_siret: z.string().max(50, "RCCM trop long (max 50 caractères)").optional().or(z.literal('')),
+  company_email: z.string().email("Email invalide").max(255, "Email trop long").optional().or(z.literal('')),
+  company_phone: z.string().max(20, "Téléphone trop long (max 20 caractères)").optional().or(z.literal(''))
+});
+
+const conditionsSchema = z.object({
+  conditions_generales: z.string().max(10000, "Conditions trop longues (max 10000 caractères)").optional().or(z.literal(''))
+});
 
 export default function Parametres() {
   const { data: profile, isLoading: isLoadingProfile } = useProfile();
@@ -165,18 +179,30 @@ export default function Parametres() {
 
   const handleSaveEntreprise = async () => {
     try {
-      await updateProfile.mutateAsync({
+      // Validate form data
+      const data = {
         company_name: entrepriseNom,
         company_address: entrepriseAdresse,
         company_siret: entrepriseSiret,
         company_email: entrepriseEmail,
         company_phone: entreprisePhone,
-      });
+      };
+      entrepriseSchema.parse(data);
+      
+      await updateProfile.mutateAsync(data);
       toast({
         title: "Informations sauvegardées",
         description: "Les informations de l'entreprise ont été mises à jour.",
       });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        toast({
+          variant: "destructive",
+          title: "Erreur de validation",
+          description: error.errors[0].message,
+        });
+        return;
+      }
       toast({
         variant: "destructive",
         title: "Erreur",
@@ -187,6 +213,9 @@ export default function Parametres() {
 
   const handleSaveConditions = async () => {
     try {
+      // Validate conditions
+      conditionsSchema.parse({ conditions_generales: conditionsGenerales });
+      
       await updateProfile.mutateAsync({
         conditions_generales: conditionsGenerales,
       });
@@ -195,6 +224,14 @@ export default function Parametres() {
         description: "Les conditions générales ont été mises à jour.",
       });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        toast({
+          variant: "destructive",
+          title: "Erreur de validation",
+          description: error.errors[0].message,
+        });
+        return;
+      }
       toast({
         variant: "destructive",
         title: "Erreur",

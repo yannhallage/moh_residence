@@ -45,7 +45,10 @@ import {
   ArrowRightFromLine,
   RotateCcw,
   Ban,
-  Pencil
+  Pencil,
+  TrendingUp,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useReservations, useCreateReservation, useUpdateReservation, ReservationWithDetails } from "@/hooks/useReservations";
@@ -116,6 +119,17 @@ export default function Reservations() {
     prix_journalier_extension: "",
   });
 
+  // Reschedule (Reporter) dialog state
+  const [openRescheduleDialog, setOpenRescheduleDialog] = useState(false);
+  const [reschedulingReservation, setReschedulingReservation] = useState<ReservationWithDetails | null>(null);
+  const [rescheduleForm, setRescheduleForm] = useState({
+    nouvelle_date_entree: "",
+    nouvelle_date_sortie: "",
+  });
+
+  // Extensions summary toggle
+  const [showExtensionsSummary, setShowExtensionsSummary] = useState(false);
+
   // Calculate duration and total amount for new reservation
   const dureeReservation = reservationForm.date_entree && reservationForm.date_sortie
     ? differenceInDays(new Date(reservationForm.date_sortie), new Date(reservationForm.date_entree))
@@ -140,6 +154,11 @@ export default function Reservations() {
     ? parseFloat(extendForm.prix_journalier_extension) 
     : (extendingReservation?.prix_journalier || 0);
   const coutSupplementaire = dureeExtension > 0 ? dureeExtension * prixExtension : 0;
+
+  // Calculate reschedule duration
+  const dureeReschedule = rescheduleForm.nouvelle_date_entree && rescheduleForm.nouvelle_date_sortie
+    ? differenceInDays(new Date(rescheduleForm.nouvelle_date_sortie), new Date(rescheduleForm.nouvelle_date_entree))
+    : 0;
 
   const { data: reservations, isLoading } = useReservations();
   const { data: clients } = useClients();
@@ -309,10 +328,64 @@ export default function Reservations() {
     }
   };
 
+  const handleOpenReschedule = (reservation: ReservationWithDetails) => {
+    setReschedulingReservation(reservation);
+    setRescheduleForm({
+      nouvelle_date_entree: "",
+      nouvelle_date_sortie: "",
+    });
+    setOpenRescheduleDialog(true);
+  };
+
+  const handleRescheduleReservation = async () => {
+    if (!reschedulingReservation || !rescheduleForm.nouvelle_date_entree || !rescheduleForm.nouvelle_date_sortie) {
+      toast({ variant: "destructive", title: "Erreur", description: "Veuillez sélectionner les nouvelles dates." });
+      return;
+    }
+
+    const nouvelleDateEntree = new Date(rescheduleForm.nouvelle_date_entree);
+    const nouvelleDateSortie = new Date(rescheduleForm.nouvelle_date_sortie);
+    
+    if (nouvelleDateSortie <= nouvelleDateEntree) {
+      toast({ variant: "destructive", title: "Erreur", description: "La date de sortie doit être postérieure à la date d'entrée." });
+      return;
+    }
+
+    try {
+      // Store original dates if this is the first reschedule
+      const dateEntreeInitiale = reschedulingReservation.date_entree_initiale || reschedulingReservation.date_entree;
+      const dateSortieInitiale = reschedulingReservation.date_sortie_initiale || reschedulingReservation.date_sortie;
+      const montantTotalInitial = reschedulingReservation.montant_total_initial || reschedulingReservation.montant_total;
+
+      // Recalculate total amount based on new duration
+      const nouvelleDuree = differenceInDays(nouvelleDateSortie, nouvelleDateEntree);
+      const nouveauMontantTotal = nouvelleDuree * (reschedulingReservation.prix_journalier || 0);
+
+      await updateReservation.mutateAsync({
+        id: reschedulingReservation.id,
+        date_entree: rescheduleForm.nouvelle_date_entree,
+        date_sortie: rescheduleForm.nouvelle_date_sortie,
+        montant_total: nouveauMontantTotal,
+        statut: "Reportée",
+        date_entree_initiale: dateEntreeInitiale,
+        date_sortie_initiale: dateSortieInitiale,
+        montant_total_initial: montantTotalInitial,
+      });
+      
+      toast({ 
+        title: "Réservation reportée", 
+        description: `La réservation a été reportée du ${format(nouvelleDateEntree, "dd/MM/yyyy")} au ${format(nouvelleDateSortie, "dd/MM/yyyy")}.` 
+      });
+      setOpenRescheduleDialog(false);
+      setReschedulingReservation(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de reporter la réservation." });
+    }
+  };
+
   const handleAction = async (action: string, reservation: ReservationWithDetails) => {
     let newStatus = reservation.statut;
-    if (action === "reportée") newStatus = "Reportée";
-    else if (action === "annulée") newStatus = "Annulée";
+    if (action === "annulée") newStatus = "Annulée";
 
     try {
       await updateReservation.mutateAsync({ id: reservation.id, statut: newStatus });
@@ -324,6 +397,29 @@ export default function Reservations() {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de mettre à jour la réservation." });
     }
   };
+
+  // Calculate extensions summary data
+  const extensionsSummary = useMemo(() => {
+    if (!reservations) return [];
+    
+    return reservations
+      .filter(r => r.date_sortie_initiale && r.date_sortie_initiale !== r.date_sortie)
+      .map(r => {
+        const montantInitial = r.montant_total_initial || 0;
+        const montantActuel = r.montant_total || 0;
+        const coutSupplementaire = montantActuel - montantInitial;
+        
+        return {
+          ...r,
+          montantInitial,
+          coutSupplementaire,
+          dureeInitiale: differenceInDays(new Date(r.date_sortie_initiale!), new Date(r.date_entree_initiale || r.date_entree)),
+          dureeActuelle: differenceInDays(new Date(r.date_sortie), new Date(r.date_entree)),
+        };
+      });
+  }, [reservations]);
+
+  const totalCoutSupplementaire = extensionsSummary.reduce((sum, r) => sum + r.coutSupplementaire, 0);
 
   const handleGeneratePdf = async (reservation: ReservationWithDetails) => {
     try {
@@ -659,6 +755,82 @@ export default function Reservations() {
         </div>
       </div>
 
+      {/* Extensions Summary */}
+      {extensionsSummary.length > 0 && (
+        <div className="bg-card rounded-lg border border-border">
+          <button
+            onClick={() => setShowExtensionsSummary(!showExtensionsSummary)}
+            className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                <TrendingUp className="h-5 w-5 text-primary" />
+              </div>
+              <div className="text-left">
+                <p className="font-medium">Récapitulatif des prolongations</p>
+                <p className="text-sm text-muted-foreground">
+                  {extensionsSummary.length} réservation{extensionsSummary.length > 1 ? 's' : ''} prolongée{extensionsSummary.length > 1 ? 's' : ''} • 
+                  CA supplémentaire: <span className="font-semibold text-success">{formatXOF(totalCoutSupplementaire)}</span>
+                </p>
+              </div>
+            </div>
+            {showExtensionsSummary ? (
+              <ChevronUp className="h-5 w-5 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="h-5 w-5 text-muted-foreground" />
+            )}
+          </button>
+          
+          {showExtensionsSummary && (
+            <div className="border-t border-border">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50">
+                    <tr>
+                      <th className="text-left p-3 font-medium">Client</th>
+                      <th className="text-left p-3 font-medium">Logement</th>
+                      <th className="text-left p-3 font-medium">Dates initiales</th>
+                      <th className="text-left p-3 font-medium">Nouvelles dates</th>
+                      <th className="text-right p-3 font-medium">Durée +</th>
+                      <th className="text-right p-3 font-medium">Montant initial</th>
+                      <th className="text-right p-3 font-medium">Coût suppl.</th>
+                      <th className="text-right p-3 font-medium">Nouveau total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {extensionsSummary.map((ext) => (
+                      <tr key={ext.id} className="border-t border-border hover:bg-muted/30">
+                        <td className="p-3">{ext.clients?.nom || "N/A"}</td>
+                        <td className="p-3">{ext.logements?.nom || "N/A"}</td>
+                        <td className="p-3 text-muted-foreground">
+                          {format(new Date(ext.date_entree_initiale || ext.date_entree), "dd/MM/yy")} → {format(new Date(ext.date_sortie_initiale!), "dd/MM/yy")}
+                        </td>
+                        <td className="p-3">
+                          {format(new Date(ext.date_entree), "dd/MM/yy")} → {format(new Date(ext.date_sortie), "dd/MM/yy")}
+                        </td>
+                        <td className="p-3 text-right text-primary font-medium">
+                          +{ext.dureeActuelle - ext.dureeInitiale} nuit{(ext.dureeActuelle - ext.dureeInitiale) > 1 ? 's' : ''}
+                        </td>
+                        <td className="p-3 text-right text-muted-foreground">{formatXOF(ext.montantInitial)}</td>
+                        <td className="p-3 text-right text-success font-semibold">+{formatXOF(ext.coutSupplementaire)}</td>
+                        <td className="p-3 text-right font-bold text-primary">{formatXOF(ext.montant_total || 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-muted/50 border-t border-border">
+                    <tr>
+                      <td colSpan={6} className="p-3 text-right font-medium">Total des coûts supplémentaires:</td>
+                      <td className="p-3 text-right font-bold text-success">{formatXOF(totalCoutSupplementaire)}</td>
+                      <td className="p-3"></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Content View */}
       {viewMode === "calendar" ? (
         <ReservationCalendar
@@ -791,7 +963,7 @@ export default function Reservations() {
                         Prolonger
                       </DropdownMenuItem>
                       <DropdownMenuItem 
-                        onClick={() => handleAction("reportée", item)}
+                        onClick={() => handleOpenReschedule(item)}
                         disabled={item.statut === "Annulée"}
                       >
                         <RotateCcw className="h-4 w-4 mr-2" />
@@ -903,7 +1075,7 @@ export default function Reservations() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    handleAction("prolongée", selectedReservation);
+                    handleOpenExtend(selectedReservation);
                     setSelectedReservation(null);
                   }}
                   disabled={selectedReservation.statut === "Annulée"}
@@ -914,7 +1086,7 @@ export default function Reservations() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    handleAction("reportée", selectedReservation);
+                    handleOpenReschedule(selectedReservation);
                     setSelectedReservation(null);
                   }}
                   disabled={selectedReservation.statut === "Annulée"}
@@ -1176,6 +1348,104 @@ export default function Reservations() {
             >
               {updateReservation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Prolonger le séjour
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reschedule Dialog */}
+      <Dialog open={openRescheduleDialog} onOpenChange={setOpenRescheduleDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reporter la réservation</DialogTitle>
+            <DialogDescription>
+              Modifiez les dates de la réservation de {reschedulingReservation?.clients?.nom}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {/* Current reservation info */}
+            <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+              <p className="text-sm font-medium">Réservation actuelle</p>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Entrée:</span>{" "}
+                  <span className="font-medium">
+                    {reschedulingReservation && format(new Date(reschedulingReservation.date_entree), "dd/MM/yyyy")}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Sortie:</span>{" "}
+                  <span className="font-medium">
+                    {reschedulingReservation && format(new Date(reschedulingReservation.date_sortie), "dd/MM/yyyy")}
+                  </span>
+                </div>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">Durée actuelle:</span>{" "}
+                <span className="font-medium">
+                  {reschedulingReservation && differenceInDays(new Date(reschedulingReservation.date_sortie), new Date(reschedulingReservation.date_entree))} nuits
+                </span>
+              </div>
+              {/* Show original dates if already rescheduled */}
+              {reschedulingReservation && (reschedulingReservation as any).date_sortie_initiale && (
+                <div className="text-xs text-muted-foreground border-t border-border pt-2 mt-2">
+                  Dates initiales: {format(new Date((reschedulingReservation as any).date_entree_initiale || reschedulingReservation.date_entree), "dd/MM/yyyy")} → {format(new Date((reschedulingReservation as any).date_sortie_initiale), "dd/MM/yyyy")}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="reschedule_date_entree">Nouvelle date d'entrée *</Label>
+                <Input 
+                  id="reschedule_date_entree" 
+                  type="date"
+                  value={rescheduleForm.nouvelle_date_entree}
+                  onChange={(e) => setRescheduleForm({ ...rescheduleForm, nouvelle_date_entree: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="reschedule_date_sortie">Nouvelle date de sortie *</Label>
+                <Input 
+                  id="reschedule_date_sortie" 
+                  type="date"
+                  min={rescheduleForm.nouvelle_date_entree || ""}
+                  value={rescheduleForm.nouvelle_date_sortie}
+                  onChange={(e) => setRescheduleForm({ ...rescheduleForm, nouvelle_date_sortie: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {/* New duration calculation */}
+            {dureeReschedule > 0 && (
+              <div className="bg-warning/10 border border-warning/20 rounded-lg p-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Nouvelle durée</span>
+                  <span className="font-medium">{dureeReschedule} nuit{dureeReschedule > 1 ? 's' : ''}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Prix par nuit</span>
+                  <span className="font-medium">{formatXOF(reschedulingReservation?.prix_journalier || 0)}</span>
+                </div>
+                <div className="border-t border-warning/20 pt-2 flex justify-between">
+                  <span className="font-medium">Nouveau montant total</span>
+                  <span className="font-bold text-warning">
+                    {formatXOF(dureeReschedule * (reschedulingReservation?.prix_journalier || 0))}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpenRescheduleDialog(false)}>
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleRescheduleReservation} 
+              disabled={updateReservation.isPending || !rescheduleForm.nouvelle_date_entree || !rescheduleForm.nouvelle_date_sortie || dureeReschedule <= 0}
+            >
+              {updateReservation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Reporter la réservation
             </Button>
           </DialogFooter>
         </DialogContent>

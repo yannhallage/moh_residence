@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { z } from "zod";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -35,6 +36,15 @@ import { toast } from "@/hooks/use-toast";
 import { usePartenaires, useCreatePartenaire, PartenaireWithStats } from "@/hooks/usePartenaires";
 import { formatXOF } from "@/lib/currency";
 
+// Validation schema for partner forms
+const partenaireSchema = z.object({
+  nom: z.string().min(1, "Le nom est obligatoire").max(255, "Le nom est trop long (max 255 caractères)"),
+  contact: z.string().max(255, "Contact trop long (max 255 caractères)").optional().or(z.literal('')),
+  type_commission: z.enum(["pourcentage", "fixe"]),
+  taux_commission: z.string().min(1, "Le taux de commission est obligatoire")
+    .refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 0, "Le taux doit être un nombre positif")
+});
+
 export default function Partenaires() {
   const [search, setSearch] = useState("");
   const [openDialog, setOpenDialog] = useState(false);
@@ -60,14 +70,13 @@ export default function Partenaires() {
   ) || [];
 
   const handleAddPartenaire = async () => {
-    if (!partenaireForm.nom || !partenaireForm.taux_commission) {
-      toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir tous les champs obligatoires." });
-      return;
-    }
     try {
+      // Validate form data
+      partenaireSchema.parse(partenaireForm);
+      
       await createPartenaire.mutateAsync({
-        nom: partenaireForm.nom,
-        contact: partenaireForm.contact || null,
+        nom: partenaireForm.nom.trim(),
+        contact: partenaireForm.contact?.trim() || null,
         type_commission: partenaireForm.type_commission,
         taux_commission: parseFloat(partenaireForm.taux_commission),
       });
@@ -75,6 +84,10 @@ export default function Partenaires() {
       setOpenDialog(false);
       setPartenaireForm({ nom: "", contact: "", type_commission: "pourcentage", taux_commission: "" });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        toast({ variant: "destructive", title: "Erreur de validation", description: error.errors[0].message });
+        return;
+      }
       toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter le partenaire." });
     }
   };
