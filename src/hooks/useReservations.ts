@@ -142,3 +142,47 @@ export function useDeleteReservation() {
     },
   });
 }
+
+export function useRevertExtension() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      // Get the reservation to check if it has initial dates
+      const { data: reservation, error: fetchError } = await supabase
+        .from("reservations")
+        .select("*")
+        .eq("id", id)
+        .single();
+      
+      if (fetchError) throw fetchError;
+      if (!reservation.date_sortie_initiale) {
+        throw new Error("Cette réservation n'a pas été prolongée");
+      }
+      
+      // Revert to initial values
+      const { data, error } = await supabase
+        .from("reservations")
+        .update({
+          date_entree: reservation.date_entree_initiale || reservation.date_entree,
+          date_sortie: reservation.date_sortie_initiale,
+          montant_total: reservation.montant_total_initial || reservation.montant_total,
+          statut: "Confirmée",
+          date_entree_initiale: null,
+          date_sortie_initiale: null,
+          montant_total_initial: null,
+        })
+        .eq("id", id)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["entrees"] });
+      queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    },
+  });
+}
