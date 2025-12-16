@@ -560,6 +560,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_user_data: {
+        Args: { _data_owner_id: string }
+        Returns: boolean
+      }
+      get_organization_owner: { Args: { _user_id: string }; Returns: string }
       get_residence_owner: { Args: { residence_uuid: string }; Returns: string }
       get_user_role: {
         Args: { _user_id: string }
@@ -577,6 +582,10 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      same_organization: {
+        Args: { _other_user_id: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "gestionnaire" | "consultation"
