@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Tables, TablesInsert } from "@/integrations/supabase/types";
+import { logActivity } from "@/hooks/useActivityLog";
 
 export type Reservation = Tables<"reservations">;
 export type ReservationInsert = Omit<TablesInsert<"reservations">, "user_id">;
@@ -33,12 +34,13 @@ export function useReservations() {
 export function useCreateReservation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (reservation: ReservationInsert & { montant_avance?: number }) => {
+    mutationFn: async (reservation: ReservationInsert & { montant_avance?: number; clientName?: string }) => {
       // Get current user
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
       
       const montantAvance = reservation.montant_avance || 0;
+      const clientName = reservation.clientName;
       
       // Create the reservation with advance amount
       const { data, error } = await supabase
@@ -70,6 +72,13 @@ export function useCreateReservation() {
         }
       }
       
+      // Log activity
+      await logActivity(user.id, 'create', 'reservation', data.id, clientName, {
+        date_entree: data.date_entree,
+        date_sortie: data.date_sortie,
+        montant_total: data.montant_total,
+      });
+      
       return data;
     },
     onSuccess: () => {
@@ -78,6 +87,7 @@ export function useCreateReservation() {
       queryClient.invalidateQueries({ queryKey: ["entrees"] });
       queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }
@@ -85,7 +95,10 @@ export function useCreateReservation() {
 export function useUpdateReservation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Reservation> & { id: string }) => {
+    mutationFn: async ({ id, clientName, actionType, ...updates }: Partial<Reservation> & { id: string; clientName?: string; actionType?: 'update' | 'extend' | 'reschedule' | 'cancel' }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { data, error } = await supabase
         .from("reservations")
         .update(updates)
@@ -116,6 +129,13 @@ export function useUpdateReservation() {
         .update({ statut_paiement })
         .eq("reservation_id", id);
       
+      // Log activity
+      const action = actionType || 'update';
+      await logActivity(user.id, action, 'reservation', id, clientName, {
+        statut: data.statut,
+        montant_total: data.montant_total,
+      });
+      
       return data;
     },
     onSuccess: () => {
@@ -123,6 +143,7 @@ export function useUpdateReservation() {
       queryClient.invalidateQueries({ queryKey: ["entrees"] });
       queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }
@@ -130,15 +151,22 @@ export function useUpdateReservation() {
 export function useDeleteReservation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, clientName }: { id: string; clientName?: string }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+      
       const { error } = await supabase.from("reservations").delete().eq("id", id);
       if (error) throw error;
+      
+      // Log activity
+      await logActivity(user.id, 'delete', 'reservation', id, clientName);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reservations"] });
       queryClient.invalidateQueries({ queryKey: ["entrees"] });
       queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
     },
   });
 }

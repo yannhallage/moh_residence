@@ -58,6 +58,7 @@ import { useLogements } from "@/hooks/useLogements";
 import { usePartenaires } from "@/hooks/usePartenaires";
 import { useCreateFacture } from "@/hooks/useFactures";
 import { useProfile } from "@/hooks/useProfile";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { differenceInDays, format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
 import { fr } from "date-fns/locale";
 import { ReservationCalendar } from "@/components/reservations/ReservationCalendar";
@@ -166,6 +167,7 @@ export default function Reservations() {
   const { data: logements } = useLogements();
   const { data: partenaires } = usePartenaires();
   const { data: profile } = useProfile();
+  const { permissions } = useRolePermissions();
   const createReservation = useCreateReservation();
   const updateReservation = useUpdateReservation();
   const revertExtension = useRevertExtension();
@@ -208,6 +210,7 @@ export default function Reservations() {
     }
 
     const montantAvance = reservationForm.montant_avance ? parseFloat(reservationForm.montant_avance) : 0;
+    const clientName = clients?.find(c => c.id === reservationForm.client_id)?.nom;
 
     try {
       await createReservation.mutateAsync({
@@ -219,6 +222,7 @@ export default function Reservations() {
         montant_total: montantTotalCalcule,
         prix_journalier: prixJournalier,
         montant_avance: montantAvance,
+        clientName,
       });
       toast({ title: "Réservation créée", description: "La réservation et l'entrée financière ont été enregistrées." });
       setOpenDialog(false);
@@ -269,6 +273,8 @@ export default function Reservations() {
         montant_total: montantTotalEdit,
         prix_journalier: prixJournalier,
         montant_avance: montantAvance,
+        clientName: editingReservation.clients?.nom,
+        actionType: 'update',
       });
       toast({ title: "Réservation modifiée", description: "La réservation et l'entrée financière ont été mises à jour." });
       setOpenEditDialog(false);
@@ -317,6 +323,8 @@ export default function Reservations() {
         date_entree_initiale: dateEntreeInitiale,
         date_sortie_initiale: dateSortieInitiale,
         montant_total_initial: montantTotalInitial,
+        clientName: extendingReservation.clients?.nom,
+        actionType: 'extend',
       });
       
       toast({ 
@@ -372,6 +380,8 @@ export default function Reservations() {
         date_entree_initiale: dateEntreeInitiale,
         date_sortie_initiale: dateSortieInitiale,
         montant_total_initial: montantTotalInitial,
+        clientName: reschedulingReservation.clients?.nom,
+        actionType: 'reschedule',
       });
       
       toast({ 
@@ -390,7 +400,12 @@ export default function Reservations() {
     if (action === "annulée") newStatus = "Annulée";
 
     try {
-      await updateReservation.mutateAsync({ id: reservation.id, statut: newStatus });
+      await updateReservation.mutateAsync({ 
+        id: reservation.id, 
+        statut: newStatus,
+        clientName: reservation.clients?.nom,
+        actionType: 'cancel',
+      });
       toast({
         title: `Réservation ${action}`,
         description: `La réservation de ${reservation.clients?.nom} a été ${action.toLowerCase()}.`,
@@ -530,12 +545,14 @@ export default function Reservations() {
           </Button>
         </div>
         <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Nouvelle réservation
-            </Button>
-          </DialogTrigger>
+          {permissions.canCreateReservation && (
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                Nouvelle réservation
+              </Button>
+            </DialogTrigger>
+          )}
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>Créer une réservation</DialogTitle>
@@ -958,36 +975,44 @@ export default function Reservations() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem 
-                        onClick={() => handleOpenEdit(item)}
-                        disabled={item.statut === "Annulée"}
-                      >
-                        <Pencil className="h-4 w-4 mr-2" />
-                        Modifier
-                      </DropdownMenuItem>
-                      <DropdownMenuItem 
-                        onClick={() => handleGeneratePdf(item)}
-                        disabled={createFacture.isPending}
-                      >
-                        <FileText className="h-4 w-4 mr-2" />
-                        Générer bon de réservation
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem 
-                        onClick={() => handleOpenExtend(item)}
-                        disabled={item.statut === "Annulée"}
-                      >
-                        <ArrowRightFromLine className="h-4 w-4 mr-2" />
-                        Prolonger
-                      </DropdownMenuItem>
-                      <DropdownMenuItem 
-                        onClick={() => handleOpenReschedule(item)}
-                        disabled={item.statut === "Annulée"}
-                      >
-                        <RotateCcw className="h-4 w-4 mr-2" />
-                        Reporter
-                      </DropdownMenuItem>
-                      {(item.date_sortie_initiale || item.date_entree_initiale) && (
+                      {permissions.canEditReservation && (
+                        <DropdownMenuItem 
+                          onClick={() => handleOpenEdit(item)}
+                          disabled={item.statut === "Annulée"}
+                        >
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Modifier
+                        </DropdownMenuItem>
+                      )}
+                      {permissions.canGeneratePdf && (
+                        <DropdownMenuItem 
+                          onClick={() => handleGeneratePdf(item)}
+                          disabled={createFacture.isPending}
+                        >
+                          <FileText className="h-4 w-4 mr-2" />
+                          Générer bon de réservation
+                        </DropdownMenuItem>
+                      )}
+                      {(permissions.canExtendReservation || permissions.canRescheduleReservation) && <DropdownMenuSeparator />}
+                      {permissions.canExtendReservation && (
+                        <DropdownMenuItem 
+                          onClick={() => handleOpenExtend(item)}
+                          disabled={item.statut === "Annulée"}
+                        >
+                          <ArrowRightFromLine className="h-4 w-4 mr-2" />
+                          Prolonger
+                        </DropdownMenuItem>
+                      )}
+                      {permissions.canRescheduleReservation && (
+                        <DropdownMenuItem 
+                          onClick={() => handleOpenReschedule(item)}
+                          disabled={item.statut === "Annulée"}
+                        >
+                          <RotateCcw className="h-4 w-4 mr-2" />
+                          Reporter
+                        </DropdownMenuItem>
+                      )}
+                      {permissions.canEditReservation && (item.date_sortie_initiale || item.date_entree_initiale) && (
                         <DropdownMenuItem 
                           onClick={() => handleRevertExtension(item)}
                           disabled={item.statut === "Annulée"}
@@ -996,15 +1021,17 @@ export default function Reservations() {
                           Réinitialiser
                         </DropdownMenuItem>
                       )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem 
-                        onClick={() => handleAction("annulée", item)}
-                        disabled={item.statut === "Annulée"}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Ban className="h-4 w-4 mr-2" />
-                        Annuler
-                      </DropdownMenuItem>
+                      {permissions.canCancelReservation && <DropdownMenuSeparator />}
+                      {permissions.canCancelReservation && (
+                        <DropdownMenuItem 
+                          onClick={() => handleAction("annulée", item)}
+                          disabled={item.statut === "Annulée"}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Ban className="h-4 w-4 mr-2" />
+                          Annuler
+                        </DropdownMenuItem>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>

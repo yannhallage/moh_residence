@@ -6,6 +6,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ClientReceivablesTable } from "@/components/dashboard/ClientReceivablesTable";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
+import { Badge } from "@/components/ui/badge";
 import { 
   CalendarCheck, 
   TrendingUp, 
@@ -15,7 +17,9 @@ import {
   Filter,
   Building2,
   Loader2,
-  CreditCard
+  CreditCard,
+  Shield,
+  Eye
 } from "lucide-react";
 import {
   Select,
@@ -43,6 +47,7 @@ import { useDashboardStats } from "@/hooks/useDashboard";
 import { useResidences } from "@/hooks/useResidences";
 import { formatXOF, formatXOFShort } from "@/lib/currency";
 import { DateRange } from "react-day-picker";
+import { ROLE_LABELS } from "@/hooks/useUserManagement";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -60,13 +65,14 @@ export default function Dashboard() {
   
   const { data: stats, isLoading } = useDashboardStats();
   const { data: residences } = useResidences();
+  const { role, permissions, isLoading: isLoadingRole } = useRolePermissions();
 
   // Format current month label with first letter capitalized
   const currentMonthDisplay = stats?.currentMonthLabel 
     ? stats.currentMonthLabel.charAt(0).toUpperCase() + stats.currentMonthLabel.slice(1)
     : "";
 
-  if (isLoading) {
+  if (isLoading || isLoadingRole) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -81,6 +87,13 @@ export default function Dashboard() {
         description={`Vue d'ensemble de votre activité — ${currentMonthDisplay}`}
       >
         <div className="flex flex-wrap items-center gap-2">
+          {/* Role indicator */}
+          {role && (
+            <Badge variant="outline" className="flex items-center gap-1">
+              {role === 'admin' ? <Shield className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+              {ROLE_LABELS[role]}
+            </Badge>
+          )}
           <DateRangePicker
             dateRange={dateRange}
             onDateRangeChange={setDateRange}
@@ -101,7 +114,7 @@ export default function Dashboard() {
         </div>
       </PageHeader>
 
-      {/* KPI Cards */}
+      {/* KPI Cards - Visible to all roles */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <KpiCard
           title="Réservations"
@@ -113,80 +126,102 @@ export default function Dashboard() {
           value={`${stats?.occupancyRate || 0}%`}
           icon={TrendingUp}
         />
-        <KpiCard
-          title="Chiffre d'affaires"
-          value={formatXOF(stats?.totalRevenue || 0)}
-          icon={Wallet}
-        />
-        <KpiCard
-          title="Dépenses totales"
-          value={formatXOF(stats?.totalExpenses || 0)}
-          icon={ArrowDownCircle}
-        />
-        <KpiCard
-          title="Résultat net"
-          value={formatXOF(stats?.netResult || 0)}
-          icon={Calculator}
-        />
+        {/* Financial KPIs - Only for Admin and Gestionnaire */}
+        {permissions.canViewFinances && (
+          <>
+            <KpiCard
+              title="Chiffre d'affaires"
+              value={formatXOF(stats?.totalRevenue || 0)}
+              icon={Wallet}
+            />
+            <KpiCard
+              title="Dépenses totales"
+              value={formatXOF(stats?.totalExpenses || 0)}
+              icon={ArrowDownCircle}
+            />
+            <KpiCard
+              title="Résultat net"
+              value={formatXOF(stats?.netResult || 0)}
+              icon={Calculator}
+            />
+          </>
+        )}
       </div>
 
       {/* Charts Row 1 - Revenue and Occupancy */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Revenue Chart */}
-        <div className="bg-card rounded-xl border border-border p-5">
-          <h3 className="text-base font-semibold mb-4">Évolution du chiffre d'affaires (12 mois)</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={stats?.revenueData || []}>
-                <defs>
-                  <linearGradient id="colorCa" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(167, 76%, 38%)" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="hsl(167, 76%, 38%)" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
-                <XAxis 
-                  dataKey="mois" 
-                  axisLine={false} 
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
-                />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
-                  tickFormatter={(value) => formatXOFShort(value)}
-                  width={50}
-                />
-                <Tooltip 
-                  formatter={(value: number) => [formatXOF(value), "Chiffre d'affaires"]}
-                  labelFormatter={(label, payload) => {
-                    if (payload && payload[0]) {
-                      return payload[0].payload.fullDate;
-                    }
-                    return label;
-                  }}
-                  contentStyle={{
-                    backgroundColor: 'hsl(0, 0%, 100%)',
-                    border: '1px solid hsl(214, 32%, 91%)',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  }}
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="ca" 
-                  stroke="hsl(167, 76%, 38%)" 
-                  strokeWidth={2}
-                  fillOpacity={1} 
-                  fill="url(#colorCa)" 
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+        {/* Revenue Chart - Only for users with finance access */}
+        {permissions.canViewFinances ? (
+          <div className="bg-card rounded-xl border border-border p-5">
+            <h3 className="text-base font-semibold mb-4">Évolution du chiffre d'affaires (12 mois)</h3>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={stats?.revenueData || []}>
+                  <defs>
+                    <linearGradient id="colorCa" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(167, 76%, 38%)" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="hsl(167, 76%, 38%)" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
+                  <XAxis 
+                    dataKey="mois" 
+                    axisLine={false} 
+                    tickLine={false}
+                    tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                  />
+                  <YAxis 
+                    axisLine={false} 
+                    tickLine={false}
+                    tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                    tickFormatter={(value) => formatXOFShort(value)}
+                    width={50}
+                  />
+                  <Tooltip 
+                    formatter={(value: number) => [formatXOF(value), "Chiffre d'affaires"]}
+                    labelFormatter={(label, payload) => {
+                      if (payload && payload[0]) {
+                        return payload[0].payload.fullDate;
+                      }
+                      return label;
+                    }}
+                    contentStyle={{
+                      backgroundColor: 'hsl(0, 0%, 100%)',
+                      border: '1px solid hsl(214, 32%, 91%)',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                    }}
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="ca" 
+                    stroke="hsl(167, 76%, 38%)" 
+                    strokeWidth={2}
+                    fillOpacity={1} 
+                    fill="url(#colorCa)" 
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="bg-card rounded-xl border border-border p-5">
+            <h3 className="text-base font-semibold mb-4">Évolution des réservations (12 mois)</h3>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats?.reservationsData || []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
+                  <XAxis dataKey="mois" axisLine={false} tickLine={false} tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }} width={30} />
+                  <Tooltip />
+                  <Bar dataKey="total" fill="hsl(222, 47%, 35%)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
 
-        {/* Occupancy Rate Chart */}
+        {/* Occupancy Rate Chart - Visible to all */}
         <div className="bg-card rounded-xl border border-border p-5">
           <h3 className="text-base font-semibold mb-4">Évolution du taux d'occupation (12 mois)</h3>
           <div className="h-72">
@@ -315,94 +350,98 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Revenue vs Expenses Chart */}
-        <div className="bg-card rounded-xl border border-border p-5">
-          <h3 className="text-base font-semibold mb-4">Revenus vs Dépenses (12 mois)</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={stats?.financesData || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
-                <XAxis 
-                  dataKey="mois" 
-                  axisLine={false} 
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
-                />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false}
-                  tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
-                  tickFormatter={(value) => formatXOFShort(value)}
-                  width={50}
-                />
-                <Tooltip 
-                  formatter={(value: number, name: string) => {
-                    const labels: Record<string, string> = {
-                      revenus: "Revenus",
-                      depenses: "Dépenses",
-                      resultat: "Résultat net",
-                    };
-                    return [formatXOF(value), labels[name] || name];
-                  }}
-                  labelFormatter={(label, payload) => {
-                    if (payload && payload[0]) {
-                      return payload[0].payload.fullDate;
-                    }
-                    return label;
-                  }}
-                  contentStyle={{
-                    backgroundColor: 'hsl(0, 0%, 100%)',
-                    border: '1px solid hsl(214, 32%, 91%)',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  }}
-                />
-                <Legend 
-                  formatter={(value) => {
-                    const labels: Record<string, string> = {
-                      revenus: "Revenus",
-                      depenses: "Dépenses",
-                      resultat: "Résultat net",
-                    };
-                    return labels[value] || value;
-                  }}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="revenus" 
-                  stroke="hsl(167, 76%, 38%)" 
-                  strokeWidth={2}
-                  dot={{ fill: 'hsl(167, 76%, 38%)', strokeWidth: 0, r: 3 }}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="depenses" 
-                  stroke="hsl(0, 84%, 60%)" 
-                  strokeWidth={2}
-                  dot={{ fill: 'hsl(0, 84%, 60%)', strokeWidth: 0, r: 3 }}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="resultat" 
-                  stroke="hsl(222, 47%, 35%)" 
-                  strokeWidth={2}
-                  strokeDasharray="5 5"
-                  dot={{ fill: 'hsl(222, 47%, 35%)', strokeWidth: 0, r: 3 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+        {/* Revenue vs Expenses Chart - Only for users with finance access */}
+        {permissions.canViewFinances && (
+          <div className="bg-card rounded-xl border border-border p-5">
+            <h3 className="text-base font-semibold mb-4">Revenus vs Dépenses (12 mois)</h3>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={stats?.financesData || []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 32%, 91%)" />
+                  <XAxis 
+                    dataKey="mois" 
+                    axisLine={false} 
+                    tickLine={false}
+                    tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                  />
+                  <YAxis 
+                    axisLine={false} 
+                    tickLine={false}
+                    tick={{ fill: 'hsl(215, 16%, 47%)', fontSize: 11 }}
+                    tickFormatter={(value) => formatXOFShort(value)}
+                    width={50}
+                  />
+                  <Tooltip 
+                    formatter={(value: number, name: string) => {
+                      const labels: Record<string, string> = {
+                        revenus: "Revenus",
+                        depenses: "Dépenses",
+                        resultat: "Résultat net",
+                      };
+                      return [formatXOF(value), labels[name] || name];
+                    }}
+                    labelFormatter={(label, payload) => {
+                      if (payload && payload[0]) {
+                        return payload[0].payload.fullDate;
+                      }
+                      return label;
+                    }}
+                    contentStyle={{
+                      backgroundColor: 'hsl(0, 0%, 100%)',
+                      border: '1px solid hsl(214, 32%, 91%)',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                    }}
+                  />
+                  <Legend 
+                    formatter={(value) => {
+                      const labels: Record<string, string> = {
+                        revenus: "Revenus",
+                        depenses: "Dépenses",
+                        resultat: "Résultat net",
+                      };
+                      return labels[value] || value;
+                    }}
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="revenus" 
+                    stroke="hsl(167, 76%, 38%)" 
+                    strokeWidth={2}
+                    dot={{ fill: 'hsl(167, 76%, 38%)', strokeWidth: 0, r: 3 }}
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="depenses" 
+                    stroke="hsl(0, 84%, 60%)" 
+                    strokeWidth={2}
+                    dot={{ fill: 'hsl(0, 84%, 60%)', strokeWidth: 0, r: 3 }}
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="resultat" 
+                    stroke="hsl(222, 47%, 35%)" 
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    dot={{ fill: 'hsl(222, 47%, 35%)', strokeWidth: 0, r: 3 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Client Receivables Summary */}
-      <div className="bg-card rounded-xl border border-border p-5">
-        <div className="flex items-center gap-2 mb-4">
-          <CreditCard className="h-5 w-5 text-primary" />
-          <h3 className="text-base font-semibold">Synthèse des créances clients</h3>
+      {/* Client Receivables Summary - Only for users with finance access */}
+      {permissions.canViewFinances && (
+        <div className="bg-card rounded-xl border border-border p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <CreditCard className="h-5 w-5 text-primary" />
+            <h3 className="text-base font-semibold">Synthèse des créances clients</h3>
+          </div>
+          <ClientReceivablesTable />
         </div>
-        <ClientReceivablesTable />
-      </div>
+      )}
 
       {/* Top Partners and Recent Reservations */}
       <div className="grid gap-6 lg:grid-cols-3">
