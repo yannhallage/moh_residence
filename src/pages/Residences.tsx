@@ -45,6 +45,7 @@ import { useResidences } from "@/hooks/useResidences";
 import { formatXOF } from "@/lib/currency";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { useAuth } from "@/contexts/AuthContext";
+import { PasswordConfirmationDialog } from "@/components/ui/password-confirmation-dialog";
 
 const getStatusVariant = (status: string) => {
   switch (status) {
@@ -60,6 +61,10 @@ export default function Residences() {
   const [searchLogement, setSearchLogement] = useState("");
   const [openResidenceDialog, setOpenResidenceDialog] = useState(false);
   const [openLogementDialog, setOpenLogementDialog] = useState(false);
+  const [residenceToDelete, setResidenceToDelete] = useState<string | null>(null);
+  const [logementToDelete, setLogementToDelete] = useState<string | null>(null);
+  const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [deleteType, setDeleteType] = useState<"residence" | "logement" | null>(null);
   
   // Form states
   const [residenceForm, setResidenceForm] = useState({ nom: "", adresse: "", description: "" });
@@ -137,21 +142,33 @@ export default function Residences() {
     }
   };
 
-  const handleDeleteResidence = async (id: string) => {
-    try {
-      await deleteResidence.mutateAsync(id);
-      toast({ title: "Résidence supprimée", description: "La résidence a été supprimée." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Erreur", description: "Impossible de supprimer la résidence." });
-    }
+  const initiateDeleteResidence = (id: string) => {
+    setResidenceToDelete(id);
+    setDeleteType("residence");
+    setShowPasswordDialog(true);
   };
 
-  const handleDeleteLogement = async (id: string) => {
+  const initiateDeleteLogement = (id: string) => {
+    setLogementToDelete(id);
+    setDeleteType("logement");
+    setShowPasswordDialog(true);
+  };
+
+  const handleConfirmDelete = async () => {
     try {
-      await deleteLogement.mutateAsync(id);
-      toast({ title: "Logement supprimé", description: "Le logement a été supprimé." });
+      if (deleteType === "residence" && residenceToDelete) {
+        await deleteResidence.mutateAsync(residenceToDelete);
+        toast({ title: "Résidence supprimée", description: "La résidence a été supprimée." });
+        setResidenceToDelete(null);
+      } else if (deleteType === "logement" && logementToDelete) {
+        await deleteLogement.mutateAsync(logementToDelete);
+        toast({ title: "Logement supprimé", description: "Le logement a été supprimé." });
+        setLogementToDelete(null);
+      }
     } catch (error) {
-      toast({ variant: "destructive", title: "Erreur", description: "Impossible de supprimer le logement." });
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de supprimer l'élément." });
+    } finally {
+      setDeleteType(null);
     }
   };
 
@@ -268,7 +285,7 @@ export default function Residences() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => handleDeleteResidence(residence.id)}
+                          onClick={() => initiateDeleteResidence(residence.id)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -428,7 +445,7 @@ export default function Residences() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => handleDeleteLogement(item.id)}
+                          onClick={() => initiateDeleteLogement(item.id)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -448,6 +465,14 @@ export default function Residences() {
           )}
         </TabsContent>
       </Tabs>
+
+      <PasswordConfirmationDialog
+        open={showPasswordDialog}
+        onOpenChange={setShowPasswordDialog}
+        onConfirm={handleConfirmDelete}
+        title={deleteType === "residence" ? "Supprimer la résidence" : "Supprimer le logement"}
+        description={`Cette action est irréversible. Entrez votre mot de passe pour confirmer la suppression de ${deleteType === "residence" ? "cette résidence et tous ses logements" : "ce logement"}.`}
+      />
     </div>
   );
 }

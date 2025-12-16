@@ -26,16 +26,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Table,
   TableBody,
   TableCell,
@@ -76,6 +66,7 @@ import {
 } from "@/hooks/useUserManagement";
 import { useResidences } from "@/hooks/useResidences";
 import { useAuth } from "@/contexts/AuthContext";
+import { PasswordConfirmationDialog } from "@/components/ui/password-confirmation-dialog";
 
 // Validation schema
 const userSchema = z.object({
@@ -528,28 +519,14 @@ export function UserManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer l'utilisateur ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Êtes-vous sûr de vouloir supprimer {selectedUser?.full_name || "cet utilisateur"} ? 
-              Cette action est irréversible.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteUser}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleteUser.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Supprimer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Delete Confirmation Dialog with Password */}
+      <PasswordConfirmationDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onConfirm={handleDeleteUser}
+        title="Supprimer l'utilisateur ?"
+        description={`Cette action est irréversible. L'utilisateur "${selectedUser?.full_name || "cet utilisateur"}" sera définitivement supprimé. Entrez votre mot de passe pour confirmer.`}
+      />
     </>
   );
 }
