@@ -54,6 +54,7 @@ import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
 import { fr } from "date-fns/locale";
 import { formatXOF } from "@/lib/currency";
 import { DateRange } from "react-day-picker";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
 const modesPayment = [
   "Carte bancaire",
   "Virement",
@@ -105,6 +106,7 @@ export default function Finances() {
   const createEntree = useCreateEntree();
   const createDepense = useCreateDepense();
   const updateEntree = useUpdateEntree();
+  const { permissions } = useRolePermissions();
 
   const getPaymentStatusLabel = (status: string) => {
     switch (status) {
@@ -299,13 +301,14 @@ export default function Finances() {
                 <SelectItem value="non_payee">Non payée</SelectItem>
               </SelectContent>
             </Select>
-            <Dialog open={openEntreeDialog} onOpenChange={setOpenEntreeDialog}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Ajouter une entrée
-                </Button>
-              </DialogTrigger>
+            {permissions.canCreateEntree && (
+              <Dialog open={openEntreeDialog} onOpenChange={setOpenEntreeDialog}>
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Ajouter une entrée
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Nouvelle entrée</DialogTitle>
@@ -390,6 +393,7 @@ export default function Finances() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            )}
           </div>
 
           {filteredEntrees.length > 0 ? (
@@ -435,27 +439,29 @@ export default function Finances() {
                   key: "actions",
                   header: "Actions",
                   render: (item: EntreeWithReservation) => (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "soldee")}>
-                          <CheckCircle className="h-4 w-4 mr-2 text-success" />
-                          Marquer comme Soldée
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "partiellement_payee")}>
-                          <Clock className="h-4 w-4 mr-2 text-warning" />
-                          Marquer Partiellement payée
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "non_payee")}>
-                          <AlertCircle className="h-4 w-4 mr-2 text-destructive" />
-                          Marquer Non payée
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    permissions.canUpdatePaymentStatus ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "soldee")}>
+                            <CheckCircle className="h-4 w-4 mr-2 text-success" />
+                            Marquer comme Soldée
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "partiellement_payee")}>
+                            <Clock className="h-4 w-4 mr-2 text-warning" />
+                            Marquer Partiellement payée
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(item.id, "non_payee")}>
+                            <AlertCircle className="h-4 w-4 mr-2 text-destructive" />
+                            Marquer Non payée
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null
                   )
                 },
               ]}
@@ -480,13 +486,14 @@ export default function Finances() {
                 className="pl-9"
               />
             </div>
-            <Dialog open={openDepenseDialog} onOpenChange={setOpenDepenseDialog}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Ajouter une dépense
-                </Button>
-              </DialogTrigger>
+            {permissions.canCreateDepense && (
+              <Dialog open={openDepenseDialog} onOpenChange={setOpenDepenseDialog}>
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Ajouter une dépense
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Nouvelle dépense</DialogTitle>
@@ -584,6 +591,7 @@ export default function Finances() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            )}
           </div>
 
           {filteredDepenses.length > 0 ? (
