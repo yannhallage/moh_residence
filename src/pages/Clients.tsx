@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { z } from "zod";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,15 @@ import { useClients, useCreateClient, useUpdateClient, useDeleteClient, useClien
 import { useCanauxAcquisition } from "@/hooks/useFinances";
 import { formatXOF } from "@/lib/currency";
 
+// Validation schema for client forms
+const clientSchema = z.object({
+  nom: z.string().min(1, "Le nom est obligatoire").max(255, "Le nom est trop long (max 255 caractères)"),
+  email: z.string().email("Email invalide").max(255, "Email trop long").optional().or(z.literal('')),
+  telephone: z.string().max(20, "Numéro trop long (max 20 caractères)").optional().or(z.literal('')),
+  canal_acquisition: z.string().max(100, "Canal trop long").optional().or(z.literal('')),
+  notes: z.string().max(1000, "Notes trop longues (max 1000 caractères)").optional().or(z.literal(''))
+});
+
 export default function Clients() {
   const [search, setSearch] = useState("");
   const [canalFilter, setCanalFilter] = useState("all");
@@ -85,16 +95,19 @@ export default function Clients() {
   }) || [];
 
   const handleAddClient = async () => {
-    if (!clientForm.nom) {
-      toast({ variant: "destructive", title: "Erreur", description: "Le nom est obligatoire." });
-      return;
-    }
     try {
+      // Validate form data
+      clientSchema.parse(clientForm);
+      
       await createClient.mutateAsync(clientForm);
       toast({ title: "Client ajouté", description: "Le nouveau client a été enregistré avec succès." });
       setOpenDialog(false);
       setClientForm({ nom: "", telephone: "", email: "", canal_acquisition: "", notes: "" });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        toast({ variant: "destructive", title: "Erreur de validation", description: error.errors[0].message });
+        return;
+      }
       toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter le client." });
     }
   };
@@ -112,16 +125,21 @@ export default function Clients() {
   };
 
   const handleUpdateClient = async () => {
-    if (!clientToEdit || !editForm.nom) {
-      toast({ variant: "destructive", title: "Erreur", description: "Le nom est obligatoire." });
-      return;
-    }
+    if (!clientToEdit) return;
+    
     try {
+      // Validate form data
+      clientSchema.parse(editForm);
+      
       await updateClient.mutateAsync({ id: clientToEdit.id, ...editForm });
       toast({ title: "Client modifié", description: "Les informations ont été mises à jour." });
       setEditDialog(false);
       setClientToEdit(null);
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        toast({ variant: "destructive", title: "Erreur de validation", description: error.errors[0].message });
+        return;
+      }
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de modifier le client." });
     }
   };
