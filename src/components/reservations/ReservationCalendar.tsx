@@ -29,15 +29,23 @@ const getStatusColor = (status: string) => {
 
 export function ReservationCalendar({ reservations, onEventDrop, onEventClick }: ReservationCalendarProps) {
   const events = useMemo(() => {
-    return reservations.map((r) => ({
-      id: r.id,
-      title: `${r.clients?.nom || "Client"} - ${r.logements?.nom || "Logement"}`,
-      start: r.date_entree,
-      end: r.date_sortie,
-      extendedProps: { reservation: r },
-      ...getStatusColor(r.statut),
-      textColor: "white",
-    }));
+    return reservations.map((r) => {
+      const hasExtension = (r as any).date_sortie_initiale && (r as any).date_sortie_initiale !== r.date_sortie;
+      const baseTitle = `${r.clients?.nom || "Client"} - ${r.logements?.nom || "Logement"}`;
+      const title = hasExtension 
+        ? `${baseTitle} (Prolongé - Initial: ${format(new Date((r as any).date_sortie_initiale), "dd/MM")})`
+        : baseTitle;
+      
+      return {
+        id: r.id,
+        title,
+        start: r.date_entree,
+        end: r.date_sortie,
+        extendedProps: { reservation: r },
+        ...getStatusColor(r.statut),
+        textColor: "white",
+      };
+    });
   }, [reservations]);
 
   const handleEventDrop = (info: any) => {

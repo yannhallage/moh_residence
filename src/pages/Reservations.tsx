@@ -107,6 +107,14 @@ export default function Reservations() {
     prix_journalier: "",
     montant_avance: "",
   });
+  
+  // Extension dialog state
+  const [openExtendDialog, setOpenExtendDialog] = useState(false);
+  const [extendingReservation, setExtendingReservation] = useState<ReservationWithDetails | null>(null);
+  const [extendForm, setExtendForm] = useState({
+    nouvelle_date_sortie: "",
+    prix_journalier_extension: "",
+  });
 
   // Calculate duration and total amount for new reservation
   const dureeReservation = reservationForm.date_entree && reservationForm.date_sortie
@@ -123,6 +131,15 @@ export default function Reservations() {
   const montantTotalEdit = dureeEdit > 0 && editForm.prix_journalier
     ? dureeEdit * parseFloat(editForm.prix_journalier)
     : 0;
+
+  // Calculate extension duration and additional cost
+  const dureeExtension = extendingReservation && extendForm.nouvelle_date_sortie
+    ? differenceInDays(new Date(extendForm.nouvelle_date_sortie), new Date(extendingReservation.date_sortie))
+    : 0;
+  const prixExtension = extendForm.prix_journalier_extension 
+    ? parseFloat(extendForm.prix_journalier_extension) 
+    : (extendingReservation?.prix_journalier || 0);
+  const coutSupplementaire = dureeExtension > 0 ? dureeExtension * prixExtension : 0;
 
   const { data: reservations, isLoading } = useReservations();
   const { data: clients } = useClients();
@@ -240,10 +257,61 @@ export default function Reservations() {
     }
   };
 
+  const handleOpenExtend = (reservation: ReservationWithDetails) => {
+    setExtendingReservation(reservation);
+    setExtendForm({
+      nouvelle_date_sortie: "",
+      prix_journalier_extension: String(reservation.prix_journalier || 0),
+    });
+    setOpenExtendDialog(true);
+  };
+
+  const handleExtendReservation = async () => {
+    if (!extendingReservation || !extendForm.nouvelle_date_sortie) {
+      toast({ variant: "destructive", title: "Erreur", description: "Veuillez sélectionner une nouvelle date de sortie." });
+      return;
+    }
+
+    const nouvelleDateSortie = new Date(extendForm.nouvelle_date_sortie);
+    const ancienneDateSortie = new Date(extendingReservation.date_sortie);
+    
+    if (nouvelleDateSortie <= ancienneDateSortie) {
+      toast({ variant: "destructive", title: "Erreur", description: "La nouvelle date de sortie doit être postérieure à l'ancienne." });
+      return;
+    }
+
+    try {
+      // Store original dates if this is the first extension
+      const dateEntreeInitiale = extendingReservation.date_entree_initiale || extendingReservation.date_entree;
+      const dateSortieInitiale = extendingReservation.date_sortie_initiale || extendingReservation.date_sortie;
+      const montantTotalInitial = extendingReservation.montant_total_initial || extendingReservation.montant_total;
+
+      const nouveauMontantTotal = (extendingReservation.montant_total || 0) + coutSupplementaire;
+
+      await updateReservation.mutateAsync({
+        id: extendingReservation.id,
+        date_sortie: extendForm.nouvelle_date_sortie,
+        montant_total: nouveauMontantTotal,
+        statut: "Prolongée",
+        date_entree_initiale: dateEntreeInitiale,
+        date_sortie_initiale: dateSortieInitiale,
+        montant_total_initial: montantTotalInitial,
+      });
+      
+      toast({ 
+        title: "Séjour prolongé", 
+        description: `La réservation a été prolongée jusqu'au ${format(nouvelleDateSortie, "dd/MM/yyyy")}. Coût supplémentaire: ${formatXOF(coutSupplementaire)}` 
+      });
+      setOpenExtendDialog(false);
+      setExtendingReservation(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de prolonger la réservation." });
+    }
+  };
+
   const handleAction = async (action: string, reservation: ReservationWithDetails) => {
     let newStatus = reservation.statut;
-    if (action === "prolongée") newStatus = "Prolongée";
-    else if (action === "reportée") newStatus = "Reportée";
+    if (action === "reportée") newStatus = "Reportée";
     else if (action === "annulée") newStatus = "Annulée";
 
     try {
@@ -614,13 +682,23 @@ export default function Reservations() {
             { 
               key: "dates", 
               header: "Dates",
-              render: (item: ReservationWithDetails) => (
-                <div className="flex items-center gap-1 text-sm">
-                  <span>{format(new Date(item.date_entree), "dd/MM/yyyy")}</span>
-                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                  <span>{format(new Date(item.date_sortie), "dd/MM/yyyy")}</span>
-                </div>
-              )
+              render: (item: ReservationWithDetails) => {
+                const hasExtension = (item as any).date_sortie_initiale && (item as any).date_sortie_initiale !== item.date_sortie;
+                return (
+                  <div className="text-sm">
+                    <div className="flex items-center gap-1">
+                      <span>{format(new Date(item.date_entree), "dd/MM/yyyy")}</span>
+                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                      <span>{format(new Date(item.date_sortie), "dd/MM/yyyy")}</span>
+                    </div>
+                    {hasExtension && (
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Initial: {format(new Date((item as any).date_entree_initiale || item.date_entree), "dd/MM")} → {format(new Date((item as any).date_sortie_initiale), "dd/MM")}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
             },
             { 
               key: "duree", 
@@ -706,7 +784,7 @@ export default function Reservations() {
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem 
-                        onClick={() => handleAction("prolongée", item)}
+                        onClick={() => handleOpenExtend(item)}
                         disabled={item.statut === "Annulée"}
                       >
                         <ArrowRightFromLine className="h-4 w-4 mr-2" />
@@ -790,6 +868,25 @@ export default function Reservations() {
                   </StatusBadge>
                 </div>
               </div>
+              
+              {/* Extension history */}
+              {(selectedReservation as any).date_sortie_initiale && (selectedReservation as any).date_sortie_initiale !== selectedReservation.date_sortie && (
+                <div className="bg-info/10 border border-info/20 rounded-lg p-4">
+                  <p className="text-sm font-medium text-info mb-2">Historique de prolongation</p>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Dates initiales:</span>{" "}
+                      <span className="font-medium">
+                        {format(new Date((selectedReservation as any).date_entree_initiale || selectedReservation.date_entree), "dd/MM/yyyy")} → {format(new Date((selectedReservation as any).date_sortie_initiale), "dd/MM/yyyy")}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Montant initial:</span>{" "}
+                      <span className="font-medium">{formatXOF((selectedReservation as any).montant_total_initial || 0)}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
               <DialogFooter className="flex gap-2">
                 <Button
                   variant="outline"
@@ -979,6 +1076,106 @@ export default function Reservations() {
             <Button onClick={handleSaveEdit} disabled={updateReservation.isPending}>
               {updateReservation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Extension Dialog */}
+      <Dialog open={openExtendDialog} onOpenChange={setOpenExtendDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Prolonger le séjour</DialogTitle>
+            <DialogDescription>
+              Étendez la durée de la réservation de {extendingReservation?.clients?.nom}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {/* Current reservation info */}
+            <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+              <p className="text-sm font-medium">Réservation actuelle</p>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Entrée:</span>{" "}
+                  <span className="font-medium">
+                    {extendingReservation && format(new Date(extendingReservation.date_entree), "dd/MM/yyyy")}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Sortie:</span>{" "}
+                  <span className="font-medium">
+                    {extendingReservation && format(new Date(extendingReservation.date_sortie), "dd/MM/yyyy")}
+                  </span>
+                </div>
+              </div>
+              {/* Show original dates if already extended */}
+              {extendingReservation && (extendingReservation as any).date_sortie_initiale && (
+                <div className="text-xs text-muted-foreground border-t border-border pt-2 mt-2">
+                  Dates initiales: {format(new Date((extendingReservation as any).date_entree_initiale || extendingReservation.date_entree), "dd/MM/yyyy")} → {format(new Date((extendingReservation as any).date_sortie_initiale), "dd/MM/yyyy")}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="nouvelle_date_sortie">Nouvelle date de sortie *</Label>
+              <Input 
+                id="nouvelle_date_sortie" 
+                type="date"
+                min={extendingReservation ? format(new Date(new Date(extendingReservation.date_sortie).getTime() + 86400000), "yyyy-MM-dd") : ""}
+                value={extendForm.nouvelle_date_sortie}
+                onChange={(e) => setExtendForm({ ...extendForm, nouvelle_date_sortie: e.target.value })}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="prix_extension">Prix journalier pour la prolongation (FCFA)</Label>
+              <Input 
+                id="prix_extension" 
+                type="number"
+                min="0"
+                placeholder="Utilise le prix initial si vide"
+                value={extendForm.prix_journalier_extension}
+                onChange={(e) => setExtendForm({ ...extendForm, prix_journalier_extension: e.target.value })}
+              />
+              <p className="text-xs text-muted-foreground">
+                Prix initial: {formatXOF(extendingReservation?.prix_journalier || 0)}
+              </p>
+            </div>
+
+            {/* Cost calculation */}
+            {dureeExtension > 0 && (
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Durée de la prolongation</span>
+                  <span className="font-medium">{dureeExtension} nuit{dureeExtension > 1 ? 's' : ''}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Prix par nuit</span>
+                  <span className="font-medium">{formatXOF(prixExtension)}</span>
+                </div>
+                <div className="border-t border-primary/20 pt-2 flex justify-between">
+                  <span className="font-medium">Coût supplémentaire</span>
+                  <span className="font-bold text-primary">{formatXOF(coutSupplementaire)}</span>
+                </div>
+                <div className="border-t border-primary/20 pt-2 flex justify-between">
+                  <span className="font-medium">Nouveau total</span>
+                  <span className="font-bold text-primary">
+                    {formatXOF((extendingReservation?.montant_total || 0) + coutSupplementaire)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpenExtendDialog(false)}>
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleExtendReservation} 
+              disabled={updateReservation.isPending || !extendForm.nouvelle_date_sortie || dureeExtension <= 0}
+            >
+              {updateReservation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Prolonger le séjour
             </Button>
           </DialogFooter>
         </DialogContent>
