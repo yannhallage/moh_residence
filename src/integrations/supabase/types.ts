@@ -370,11 +370,14 @@ export type Database = {
           client_id: string | null
           created_at: string
           date_entree: string
+          date_entree_initiale: string | null
           date_sortie: string
+          date_sortie_initiale: string | null
           id: string
           logement_id: string | null
           montant_avance: number
           montant_total: number
+          montant_total_initial: number | null
           partenaire_id: string | null
           prix_journalier: number
           statut: string
@@ -385,11 +388,14 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           date_entree: string
+          date_entree_initiale?: string | null
           date_sortie: string
+          date_sortie_initiale?: string | null
           id?: string
           logement_id?: string | null
           montant_avance?: number
           montant_total?: number
+          montant_total_initial?: number | null
           partenaire_id?: string | null
           prix_journalier?: number
           statut?: string
@@ -400,11 +406,14 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           date_entree?: string
+          date_entree_initiale?: string | null
           date_sortie?: string
+          date_sortie_initiale?: string | null
           id?: string
           logement_id?: string | null
           montant_avance?: number
           montant_total?: number
+          montant_total_initial?: number | null
           partenaire_id?: string | null
           prix_journalier?: number
           statut?: string
