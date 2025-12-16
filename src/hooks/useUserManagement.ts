@@ -110,7 +110,7 @@ export function useUsers() {
   });
 }
 
-// Create a new user with role
+// Create a new user with role using edge function (doesn't log out admin)
 export function useCreateUser() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -131,50 +131,26 @@ export function useCreateUser() {
     }) => {
       if (!user?.id) throw new Error("Non authentifié");
       
-      // Create the user via Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-          data: {
-            full_name: fullName,
-          },
+      // Use edge function to create user (preserves admin session)
+      const { data, error } = await supabase.functions.invoke('create-user', {
+        body: {
+          email,
+          password,
+          fullName,
+          role,
+          residenceIds: role !== 'admin' ? residenceIds : [],
         },
       });
       
-      if (authError) throw authError;
-      if (!authData.user) throw new Error("Erreur lors de la création de l'utilisateur");
-      
-      const newUserId = authData.user.id;
-      
-      // Assign role
-      const { error: roleError } = await supabase
-        .from("user_roles")
-        .insert({
-          user_id: newUserId,
-          role,
-          created_by: user.id,
-        });
-      
-      if (roleError) throw roleError;
-      
-      // Assign residence access if not admin
-      if (role !== 'admin' && residenceIds.length > 0) {
-        const accessRows = residenceIds.map(residenceId => ({
-          user_id: newUserId,
-          residence_id: residenceId,
-          created_by: user.id,
-        }));
-        
-        const { error: accessError } = await supabase
-          .from("user_residence_access")
-          .insert(accessRows);
-        
-        if (accessError) throw accessError;
+      if (error) {
+        throw new Error(error.message || "Erreur lors de la création de l'utilisateur");
       }
       
-      return { userId: newUserId };
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+      
+      return { userId: data.userId };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users-management"] });
