@@ -57,6 +57,7 @@ import { toast } from "@/hooks/use-toast";
 import { useClients, useCreateClient, useUpdateClient, useDeleteClient, useClientReservations, ClientWithStats } from "@/hooks/useClients";
 import { useCanauxAcquisition } from "@/hooks/useFinances";
 import { formatXOF } from "@/lib/currency";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
 
 // Validation schema for client forms
 const clientSchema = z.object({
@@ -85,6 +86,7 @@ export default function Clients() {
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
   const deleteClient = useDeleteClient();
+  const { permissions } = useRolePermissions();
 
   const filteredClients = clients?.filter(c => {
     const matchesSearch = c.nom.toLowerCase().includes(search.toLowerCase()) ||
@@ -174,95 +176,97 @@ export default function Clients() {
         title="Clients" 
         description="Gérez votre base de clients"
       >
-        <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Nouveau client
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Ajouter un client</DialogTitle>
-              <DialogDescription>
-                Enregistrez un nouveau client dans votre base.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="nom">Nom complet *</Label>
-                <Input 
-                  id="nom" 
-                  placeholder="Prénom Nom"
-                  value={clientForm.nom}
-                  onChange={(e) => setClientForm({ ...clientForm, nom: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+        {permissions.canCreateClient && (
+          <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                Nouveau client
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Ajouter un client</DialogTitle>
+                <DialogDescription>
+                  Enregistrez un nouveau client dans votre base.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <Label htmlFor="telephone">Téléphone</Label>
+                  <Label htmlFor="nom">Nom complet *</Label>
                   <Input 
-                    id="telephone" 
-                    placeholder="06 XX XX XX XX"
-                    value={clientForm.telephone}
-                    onChange={(e) => setClientForm({ ...clientForm, telephone: e.target.value })}
+                    id="nom" 
+                    placeholder="Prénom Nom"
+                    value={clientForm.nom}
+                    onChange={(e) => setClientForm({ ...clientForm, nom: e.target.value })}
                   />
                 </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="telephone">Téléphone</Label>
+                    <Input 
+                      id="telephone" 
+                      placeholder="06 XX XX XX XX"
+                      value={clientForm.telephone}
+                      onChange={(e) => setClientForm({ ...clientForm, telephone: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input 
+                      id="email" 
+                      type="email" 
+                      placeholder="email@exemple.com"
+                      value={clientForm.email}
+                      onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
+                    />
+                  </div>
+                </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input 
-                    id="email" 
-                    type="email" 
-                    placeholder="email@exemple.com"
-                    value={clientForm.email}
-                    onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
+                  <Label>Canal d'acquisition</Label>
+                  <Select 
+                    value={clientForm.canal_acquisition}
+                    onValueChange={(value) => setClientForm({ ...clientForm, canal_acquisition: value })}
+                  >
+                    <SelectTrigger className="bg-background">
+                      <SelectValue placeholder="Comment ce client vous a trouvé ?" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-popover z-50">
+                      {canaux && canaux.length > 0 ? (
+                        canaux.map(canal => (
+                          <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
+                        ))
+                      ) : (
+                        <div className="px-2 py-3 text-sm text-muted-foreground text-center">
+                          Aucun canal configuré.<br />
+                          <span className="text-xs">Ajoutez-en dans Paramètres.</span>
+                        </div>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="notes">Notes internes</Label>
+                  <Textarea 
+                    id="notes" 
+                    placeholder="Préférences, remarques particulières..."
+                    value={clientForm.notes}
+                    onChange={(e) => setClientForm({ ...clientForm, notes: e.target.value })}
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>Canal d'acquisition</Label>
-                <Select 
-                  value={clientForm.canal_acquisition}
-                  onValueChange={(value) => setClientForm({ ...clientForm, canal_acquisition: value })}
-                >
-                  <SelectTrigger className="bg-background">
-                    <SelectValue placeholder="Comment ce client vous a trouvé ?" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-popover z-50">
-                    {canaux && canaux.length > 0 ? (
-                      canaux.map(canal => (
-                        <SelectItem key={canal.id} value={canal.nom}>{canal.nom}</SelectItem>
-                      ))
-                    ) : (
-                      <div className="px-2 py-3 text-sm text-muted-foreground text-center">
-                        Aucun canal configuré.<br />
-                        <span className="text-xs">Ajoutez-en dans Paramètres.</span>
-                      </div>
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="notes">Notes internes</Label>
-                <Textarea 
-                  id="notes" 
-                  placeholder="Préférences, remarques particulières..."
-                  value={clientForm.notes}
-                  onChange={(e) => setClientForm({ ...clientForm, notes: e.target.value })}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setOpenDialog(false)}>
-                Annuler
-              </Button>
-              <Button onClick={handleAddClient} disabled={createClient.isPending}>
-                {createClient.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Ajouter le client
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setOpenDialog(false)}>
+                  Annuler
+                </Button>
+                <Button onClick={handleAddClient} disabled={createClient.isPending}>
+                  {createClient.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Ajouter le client
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </PageHeader>
 
       {/* Stats */}
@@ -378,26 +382,32 @@ export default function Clients() {
               key: "actions",
               header: "Actions",
               render: (item: ClientWithStats) => (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" onClick={(e) => e.stopPropagation()}>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditClient(item); }}>
-                      <Pencil className="h-4 w-4 mr-2" />
-                      Modifier
-                    </DropdownMenuItem>
-                    <DropdownMenuItem 
-                      className="text-destructive" 
-                      onClick={(e) => { e.stopPropagation(); setClientToDelete(item); setDeleteDialog(true); }}
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Supprimer
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                (permissions.canEditClient || permissions.canDeleteClient) ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" onClick={(e) => e.stopPropagation()}>
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {permissions.canEditClient && (
+                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditClient(item); }}>
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Modifier
+                        </DropdownMenuItem>
+                      )}
+                      {permissions.canDeleteClient && (
+                        <DropdownMenuItem 
+                          className="text-destructive" 
+                          onClick={(e) => { e.stopPropagation(); setClientToDelete(item); setDeleteDialog(true); }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Supprimer
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null
               )
             },
           ]}

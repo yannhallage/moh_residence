@@ -37,6 +37,7 @@ import {
   useDeleteCanalAcquisition
 } from "@/hooks/useFinances";
 import { UserManagement } from "@/components/settings/UserManagement";
+import { ActivityLog } from "@/components/settings/ActivityLog";
 
 // Validation schema for company information
 const entrepriseSchema = z.object({
@@ -320,6 +321,9 @@ export default function Parametres() {
 
       {/* User Management Section */}
       <UserManagement />
+
+      {/* Activity Log Section */}
+      <ActivityLog />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Logo entreprise */}
