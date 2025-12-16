@@ -8,9 +8,27 @@ import {
   FileText, 
   Search,
   Loader2,
-  Download
+  Download,
+  Trash2,
+  MoreHorizontal
 } from "lucide-react";
-import { useFactures, FactureWithDetails } from "@/hooks/useFactures";
+import { useFactures, useDeleteFacture, FactureWithDetails } from "@/hooks/useFactures";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useProfile } from "@/hooks/useProfile";
 import { useLogements } from "@/hooks/useLogements";
 import { format, isWithinInterval } from "date-fns";
@@ -24,10 +42,12 @@ import { toast } from "@/hooks/use-toast";
 export default function HistoriqueBons() {
   const [search, setSearch] = useState("");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [factureToDelete, setFactureToDelete] = useState<FactureWithDetails | null>(null);
   
   const { data: factures, isLoading } = useFactures();
   const { data: profile } = useProfile();
   const { data: logements } = useLogements();
+  const deleteFacture = useDeleteFacture();
 
   const filteredFactures = factures?.filter(f => {
     const clientNom = f.reservations?.clients?.nom || "";
@@ -103,6 +123,25 @@ export default function HistoriqueBons() {
         variant: "destructive",
         title: "Erreur",
         description: "Impossible de régénérer le bon de réservation.",
+      });
+    }
+  };
+
+  const handleDeleteFacture = async () => {
+    if (!factureToDelete) return;
+    
+    try {
+      await deleteFacture.mutateAsync(factureToDelete.id);
+      toast({
+        title: "Bon supprimé",
+        description: `Le bon N° ${String(factureToDelete.numero_facture).padStart(6, "0")} a été supprimé.`,
+      });
+      setFactureToDelete(null);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de supprimer le bon.",
       });
     }
   };
@@ -211,14 +250,26 @@ export default function HistoriqueBons() {
               header: "",
               className: "text-right",
               render: (item: FactureWithDetails) => (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleRegeneratePdf(item)}
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  Télécharger
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => handleRegeneratePdf(item)}>
+                      <Download className="h-4 w-4 mr-2" />
+                      Télécharger
+                    </DropdownMenuItem>
+                    <DropdownMenuItem 
+                      onClick={() => setFactureToDelete(item)}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Supprimer
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )
             },
           ]}
@@ -233,6 +284,28 @@ export default function HistoriqueBons() {
           </p>
         </div>
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!factureToDelete} onOpenChange={() => setFactureToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce bon ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Êtes-vous sûr de vouloir supprimer le bon N° {factureToDelete ? String(factureToDelete.numero_facture).padStart(6, "0") : ""} ?
+              Cette action est irréversible.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteFacture}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

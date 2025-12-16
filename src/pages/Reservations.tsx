@@ -48,10 +48,11 @@ import {
   Pencil,
   TrendingUp,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Undo2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { useReservations, useCreateReservation, useUpdateReservation, ReservationWithDetails } from "@/hooks/useReservations";
+import { useReservations, useCreateReservation, useUpdateReservation, useRevertExtension, ReservationWithDetails } from "@/hooks/useReservations";
 import { useClients } from "@/hooks/useClients";
 import { useLogements } from "@/hooks/useLogements";
 import { usePartenaires } from "@/hooks/usePartenaires";
@@ -167,6 +168,7 @@ export default function Reservations() {
   const { data: profile } = useProfile();
   const createReservation = useCreateReservation();
   const updateReservation = useUpdateReservation();
+  const revertExtension = useRevertExtension();
   const createFacture = useCreateFacture();
 
   const filteredReservations = useMemo(() => {
@@ -395,6 +397,22 @@ export default function Reservations() {
       });
     } catch (error) {
       toast({ variant: "destructive", title: "Erreur", description: "Impossible de mettre à jour la réservation." });
+    }
+  };
+
+  const handleRevertExtension = async (reservation: ReservationWithDetails) => {
+    try {
+      await revertExtension.mutateAsync(reservation.id);
+      toast({
+        title: "Réservation réinitialisée",
+        description: `La réservation de ${reservation.clients?.nom} a été remise à ses dates initiales.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: error.message || "Impossible de réinitialiser la réservation.",
+      });
     }
   };
 
@@ -969,6 +987,15 @@ export default function Reservations() {
                         <RotateCcw className="h-4 w-4 mr-2" />
                         Reporter
                       </DropdownMenuItem>
+                      {(item.date_sortie_initiale || item.date_entree_initiale) && (
+                        <DropdownMenuItem 
+                          onClick={() => handleRevertExtension(item)}
+                          disabled={item.statut === "Annulée"}
+                        >
+                          <Undo2 className="h-4 w-4 mr-2" />
+                          Réinitialiser
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuSeparator />
                       <DropdownMenuItem 
                         onClick={() => handleAction("annulée", item)}
