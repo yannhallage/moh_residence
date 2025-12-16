@@ -149,7 +149,7 @@ export default function Clients() {
   const handleDeleteClient = async () => {
     if (!clientToDelete) return;
     try {
-      await deleteClient.mutateAsync(clientToDelete.id);
+      await deleteClient.mutateAsync({ id: clientToDelete.id, clientName: clientToDelete.nom });
       toast({ title: "Client supprimé", description: "Le client a été supprimé avec succès." });
       setDeleteDialog(false);
       setClientToDelete(null);
