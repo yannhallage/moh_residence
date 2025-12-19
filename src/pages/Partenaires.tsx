@@ -22,6 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { 
   Plus, 
   Search, 
@@ -30,11 +36,16 @@ import {
   CheckCircle,
   Clock,
   CalendarCheck,
-  Loader2
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  Trash2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { usePartenaires, useCreatePartenaire, PartenaireWithStats } from "@/hooks/usePartenaires";
+import { usePartenaires, useCreatePartenaire, useUpdatePartenaire, useDeletePartenaire, PartenaireWithStats } from "@/hooks/usePartenaires";
 import { formatXOF } from "@/lib/currency";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
+import { PasswordConfirmationDialog } from "@/components/ui/password-confirmation-dialog";
 
 // Validation schema for partner forms
 const partenaireSchema = z.object({
@@ -48,8 +59,18 @@ const partenaireSchema = z.object({
 export default function Partenaires() {
   const [search, setSearch] = useState("");
   const [openDialog, setOpenDialog] = useState(false);
+  const [editDialog, setEditDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(false);
   const [selectedPartenaire, setSelectedPartenaire] = useState<PartenaireWithStats | null>(null);
+  const [partenaireToEdit, setPartenaireToEdit] = useState<PartenaireWithStats | null>(null);
+  const [partenaireToDelete, setPartenaireToDelete] = useState<PartenaireWithStats | null>(null);
   const [partenaireForm, setPartenaireForm] = useState({
+    nom: "",
+    contact: "",
+    type_commission: "pourcentage",
+    taux_commission: "",
+  });
+  const [editForm, setEditForm] = useState({
     nom: "",
     contact: "",
     type_commission: "pourcentage",
@@ -58,6 +79,9 @@ export default function Partenaires() {
 
   const { data: partenaires, isLoading } = usePartenaires();
   const createPartenaire = useCreatePartenaire();
+  const updatePartenaire = useUpdatePartenaire();
+  const deletePartenaire = useDeletePartenaire();
+  const { permissions } = useRolePermissions();
 
   const totalCA = partenaires?.reduce((sum, p) => sum + p.caGenere, 0) || 0;
   const totalCommissionDue = partenaires?.reduce((sum, p) => sum + p.commissionDue, 0) || 0;
@@ -71,7 +95,6 @@ export default function Partenaires() {
 
   const handleAddPartenaire = async () => {
     try {
-      // Validate form data
       partenaireSchema.parse(partenaireForm);
       
       await createPartenaire.mutateAsync({
@@ -92,6 +115,54 @@ export default function Partenaires() {
     }
   };
 
+  const handleEditPartenaire = (partenaire: PartenaireWithStats) => {
+    setPartenaireToEdit(partenaire);
+    setEditForm({
+      nom: partenaire.nom,
+      contact: partenaire.contact || "",
+      type_commission: partenaire.type_commission,
+      taux_commission: String(partenaire.taux_commission),
+    });
+    setEditDialog(true);
+  };
+
+  const handleUpdatePartenaire = async () => {
+    if (!partenaireToEdit) return;
+    
+    try {
+      partenaireSchema.parse(editForm);
+      
+      await updatePartenaire.mutateAsync({
+        id: partenaireToEdit.id,
+        nom: editForm.nom.trim(),
+        contact: editForm.contact?.trim() || null,
+        type_commission: editForm.type_commission,
+        taux_commission: parseFloat(editForm.taux_commission),
+      });
+      toast({ title: "Partenaire modifié", description: "Les informations ont été mises à jour." });
+      setEditDialog(false);
+      setPartenaireToEdit(null);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        toast({ variant: "destructive", title: "Erreur de validation", description: error.errors[0].message });
+        return;
+      }
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de modifier le partenaire." });
+    }
+  };
+
+  const handleDeletePartenaire = async () => {
+    if (!partenaireToDelete) return;
+    try {
+      await deletePartenaire.mutateAsync(partenaireToDelete.id);
+      toast({ title: "Partenaire supprimé", description: "Le partenaire a été supprimé avec succès." });
+      setDeleteDialog(false);
+      setPartenaireToDelete(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de supprimer le partenaire." });
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -106,78 +177,80 @@ export default function Partenaires() {
         title="Partenaires" 
         description="Gérez vos partenaires et commissions"
       >
-        <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Nouveau partenaire
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Ajouter un partenaire</DialogTitle>
-              <DialogDescription>
-                Enregistrez un nouveau partenaire commercial.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="nom">Nom du partenaire *</Label>
-                <Input 
-                  id="nom" 
-                  placeholder="Ex: Booking.com"
-                  value={partenaireForm.nom}
-                  onChange={(e) => setPartenaireForm({ ...partenaireForm, nom: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="contact">Contact</Label>
-                <Input 
-                  id="contact" 
-                  placeholder="Email ou téléphone"
-                  value={partenaireForm.contact}
-                  onChange={(e) => setPartenaireForm({ ...partenaireForm, contact: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Type de commission *</Label>
-                <Select 
-                  value={partenaireForm.type_commission}
-                  onValueChange={(value) => setPartenaireForm({ ...partenaireForm, type_commission: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="pourcentage">Pourcentage</SelectItem>
-                    <SelectItem value="fixe">Montant fixe</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                  <Label htmlFor="commission">
-                    {partenaireForm.type_commission === "pourcentage" ? "Taux de commission (%) *" : "Montant fixe (FCFA) *"}
-                  </Label>
-                <Input 
-                  id="commission" 
-                  type="number"
-                  placeholder={partenaireForm.type_commission === "pourcentage" ? "Ex: 15" : "Ex: 50"}
-                  value={partenaireForm.taux_commission}
-                  onChange={(e) => setPartenaireForm({ ...partenaireForm, taux_commission: e.target.value })}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setOpenDialog(false)}>
-                Annuler
+        {permissions.canCreatePartenaire && (
+          <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                Nouveau partenaire
               </Button>
-              <Button onClick={handleAddPartenaire} disabled={createPartenaire.isPending}>
-                {createPartenaire.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Ajouter
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Ajouter un partenaire</DialogTitle>
+                <DialogDescription>
+                  Enregistrez un nouveau partenaire commercial.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="nom">Nom du partenaire *</Label>
+                  <Input 
+                    id="nom" 
+                    placeholder="Ex: Booking.com"
+                    value={partenaireForm.nom}
+                    onChange={(e) => setPartenaireForm({ ...partenaireForm, nom: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contact">Contact</Label>
+                  <Input 
+                    id="contact" 
+                    placeholder="Email ou téléphone"
+                    value={partenaireForm.contact}
+                    onChange={(e) => setPartenaireForm({ ...partenaireForm, contact: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Type de commission *</Label>
+                  <Select 
+                    value={partenaireForm.type_commission}
+                    onValueChange={(value) => setPartenaireForm({ ...partenaireForm, type_commission: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Sélectionner" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pourcentage">Pourcentage</SelectItem>
+                      <SelectItem value="fixe">Montant fixe</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="commission">
+                      {partenaireForm.type_commission === "pourcentage" ? "Taux de commission (%) *" : "Montant fixe (FCFA) *"}
+                    </Label>
+                  <Input 
+                    id="commission" 
+                    type="number"
+                    placeholder={partenaireForm.type_commission === "pourcentage" ? "Ex: 15" : "Ex: 50"}
+                    value={partenaireForm.taux_commission}
+                    onChange={(e) => setPartenaireForm({ ...partenaireForm, taux_commission: e.target.value })}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setOpenDialog(false)}>
+                  Annuler
+                </Button>
+                <Button onClick={handleAddPartenaire} disabled={createPartenaire.isPending}>
+                  {createPartenaire.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Ajouter
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </PageHeader>
 
       {/* Stats */}
@@ -294,21 +367,48 @@ export default function Partenaires() {
             },
             {
               key: "actions",
-              header: "",
-              className: "text-right",
+              header: "Actions",
               render: (item: PartenaireWithStats) => (
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 text-xs"
-                  onClick={() => setSelectedPartenaire(item)}
-                >
-                  Voir détails
-                </Button>
+                (permissions.canEditPartenaire || permissions.canDeletePartenaire) ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" onClick={(e) => e.stopPropagation()}>
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {permissions.canEditPartenaire && (
+                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditPartenaire(item); }}>
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Modifier
+                        </DropdownMenuItem>
+                      )}
+                      {permissions.canDeletePartenaire && (
+                        <DropdownMenuItem 
+                          className="text-destructive" 
+                          onClick={(e) => { e.stopPropagation(); setPartenaireToDelete(item); setDeleteDialog(true); }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Supprimer
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-8 text-xs"
+                    onClick={() => setSelectedPartenaire(item)}
+                  >
+                    Voir détails
+                  </Button>
+                )
               )
             },
           ]}
           data={filteredPartenaires}
+          onRowClick={(item) => setSelectedPartenaire(item)}
         />
       ) : (
         <div className="bg-card rounded-xl border border-border p-8 text-center">
@@ -397,6 +497,83 @@ export default function Partenaires() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={editDialog} onOpenChange={setEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier le partenaire</DialogTitle>
+            <DialogDescription>
+              Modifiez les informations du partenaire.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-nom">Nom du partenaire *</Label>
+              <Input 
+                id="edit-nom" 
+                placeholder="Ex: Booking.com"
+                value={editForm.nom}
+                onChange={(e) => setEditForm({ ...editForm, nom: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-contact">Contact</Label>
+              <Input 
+                id="edit-contact" 
+                placeholder="Email ou téléphone"
+                value={editForm.contact}
+                onChange={(e) => setEditForm({ ...editForm, contact: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Type de commission *</Label>
+              <Select 
+                value={editForm.type_commission}
+                onValueChange={(value) => setEditForm({ ...editForm, type_commission: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionner" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pourcentage">Pourcentage</SelectItem>
+                  <SelectItem value="fixe">Montant fixe</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="edit-commission">
+                  {editForm.type_commission === "pourcentage" ? "Taux de commission (%) *" : "Montant fixe (FCFA) *"}
+                </Label>
+              <Input 
+                id="edit-commission" 
+                type="number"
+                placeholder={editForm.type_commission === "pourcentage" ? "Ex: 15" : "Ex: 50"}
+                value={editForm.taux_commission}
+                onChange={(e) => setEditForm({ ...editForm, taux_commission: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialog(false)}>
+              Annuler
+            </Button>
+            <Button onClick={handleUpdatePartenaire} disabled={updatePartenaire.isPending}>
+              {updatePartenaire.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <PasswordConfirmationDialog
+        open={deleteDialog}
+        onOpenChange={setDeleteDialog}
+        onConfirm={handleDeletePartenaire}
+        title="Supprimer le partenaire"
+        description={`Êtes-vous sûr de vouloir supprimer le partenaire "${partenaireToDelete?.nom}" ? Cette action est irréversible.`}
+      />
     </div>
   );
 }
