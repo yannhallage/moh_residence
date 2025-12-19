@@ -39,14 +39,15 @@ export function useCreateReservation() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
       
-      const montantAvance = reservation.montant_avance || 0;
-      const clientName = reservation.clientName;
+      // Extract non-database fields before inserting
+      const { montant_avance, clientName, ...reservationData } = reservation as any;
+      const montantAvance = montant_avance || 0;
       
       // Create the reservation with advance amount
       const { data, error } = await supabase
         .from("reservations")
         .insert({ 
-          ...reservation, 
+          ...reservationData, 
           user_id: user.id,
           montant_avance: montantAvance,
         })
