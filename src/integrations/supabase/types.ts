@@ -299,6 +299,7 @@ export type Database = {
       parametres: {
         Row: {
           created_at: string
+          default_role: Database["public"]["Enums"]["app_role"]
           id: string
           taux_commission_defaut: number
           updated_at: string
@@ -306,6 +307,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          default_role?: Database["public"]["Enums"]["app_role"]
           id?: string
           taux_commission_defaut?: number
           updated_at?: string
@@ -313,6 +315,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_role?: Database["public"]["Enums"]["app_role"]
           id?: string
           taux_commission_defaut?: number
           updated_at?: string

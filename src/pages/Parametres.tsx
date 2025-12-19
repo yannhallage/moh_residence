@@ -12,6 +12,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   Plus, 
   X,
@@ -23,11 +30,13 @@ import {
   Loader2,
   Image as ImageIcon,
   Upload,
-  Trash2
+  Trash2,
+  UserCog
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { useProfile, useUpdateProfile, useUploadLogo, useDeleteLogo } from "@/hooks/useProfile";
+import { useParametres, useUpdateParametres } from "@/hooks/useParametres";
 import { 
   useCategoriesDepenses, 
   useCreateCategorieDepense, 
@@ -38,6 +47,10 @@ import {
 } from "@/hooks/useFinances";
 import { UserManagement } from "@/components/settings/UserManagement";
 import { ActivityLog } from "@/components/settings/ActivityLog";
+import { ROLE_LABELS, ROLE_DESCRIPTIONS } from "@/hooks/useUserManagement";
+import type { Database } from "@/integrations/supabase/types";
+
+type AppRole = Database["public"]["Enums"]["app_role"];
 
 // Validation schema for company information
 const entrepriseSchema = z.object({
@@ -56,8 +69,10 @@ export default function Parametres() {
   const { data: profile, isLoading: isLoadingProfile } = useProfile();
   const { data: categoriesData, isLoading: isLoadingCategories } = useCategoriesDepenses();
   const { data: canauxData, isLoading: isLoadingCanaux } = useCanauxAcquisition();
+  const { data: parametres, isLoading: isLoadingParametres } = useParametres();
   
   const updateProfile = useUpdateProfile();
+  const updateParametres = useUpdateParametres();
   const uploadLogo = useUploadLogo();
   const deleteLogo = useDeleteLogo();
   const createCategorie = useCreateCategorieDepense();
@@ -76,6 +91,7 @@ export default function Parametres() {
   const [entrepriseEmail, setEntrepriseEmail] = useState("");
   const [entreprisePhone, setEntreprisePhone] = useState("");
   const [conditionsGenerales, setConditionsGenerales] = useState("");
+  const [defaultRole, setDefaultRole] = useState<AppRole>("admin");
 
   // Load profile data
   useEffect(() => {
@@ -88,6 +104,13 @@ export default function Parametres() {
       setConditionsGenerales(profile.conditions_generales || "");
     }
   }, [profile]);
+
+  // Load parametres data
+  useEffect(() => {
+    if (parametres) {
+      setDefaultRole(parametres.default_role || "admin");
+    }
+  }, [parametres]);
 
   const handleAddCategory = async () => {
     if (!newCategory.trim()) return;
@@ -302,7 +325,24 @@ export default function Parametres() {
     }
   };
 
-  const isLoading = isLoadingProfile || isLoadingCategories || isLoadingCanaux;
+  const handleSaveDefaultRole = async (newRole: AppRole) => {
+    try {
+      await updateParametres.mutateAsync({ default_role: newRole });
+      setDefaultRole(newRole);
+      toast({
+        title: "Rôle par défaut mis à jour",
+        description: `Les nouveaux utilisateurs auront désormais le rôle "${ROLE_LABELS[newRole]}".`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de mettre à jour le rôle par défaut.",
+      });
+    }
+  };
+
+  const isLoading = isLoadingProfile || isLoadingCategories || isLoadingCanaux || isLoadingParametres;
 
   if (isLoading) {
     return (
@@ -324,6 +364,48 @@ export default function Parametres() {
 
       {/* Activity Log Section */}
       <ActivityLog />
+
+      {/* Default Role Setting */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <UserCog className="h-5 w-5 text-muted-foreground" />
+            <CardTitle className="text-lg">Rôle par défaut des nouveaux utilisateurs</CardTitle>
+          </div>
+          <CardDescription>
+            Définissez le rôle attribué automatiquement aux nouveaux utilisateurs lors de leur inscription.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1 space-y-2">
+              <Label>Rôle par défaut</Label>
+              <Select
+                value={defaultRole}
+                onValueChange={(value) => handleSaveDefaultRole(value as AppRole)}
+                disabled={updateParametres.isPending}
+              >
+                <SelectTrigger className="w-full sm:w-[280px]">
+                  <SelectValue placeholder="Sélectionner un rôle" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(["admin", "gestionnaire", "consultation"] as AppRole[]).map((role) => (
+                    <SelectItem key={role} value={role}>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{ROLE_LABELS[role]}</span>
+                        <span className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Rôle actuel : <Badge variant="secondary">{ROLE_LABELS[defaultRole]}</Badge>
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Logo entreprise */}
