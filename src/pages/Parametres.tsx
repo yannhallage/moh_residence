@@ -48,6 +48,7 @@ import {
 import { UserManagement } from "@/components/settings/UserManagement";
 import { ActivityLog } from "@/components/settings/ActivityLog";
 import { ROLE_LABELS, ROLE_DESCRIPTIONS } from "@/hooks/useUserManagement";
+import { useRolePermissions } from "@/hooks/useRolePermissions";
 import type { Database } from "@/integrations/supabase/types";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -70,6 +71,7 @@ export default function Parametres() {
   const { data: categoriesData, isLoading: isLoadingCategories } = useCategoriesDepenses();
   const { data: canauxData, isLoading: isLoadingCanaux } = useCanauxAcquisition();
   const { data: parametres, isLoading: isLoadingParametres } = useParametres();
+  const { permissions } = useRolePermissions();
   
   const updateProfile = useUpdateProfile();
   const updateParametres = useUpdateParametres();
@@ -497,28 +499,32 @@ export default function Parametres() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex gap-2">
-              <Input
-                placeholder="Nouvelle catégorie..."
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleAddCategory()}
-              />
-              <Button onClick={handleAddCategory} size="icon">
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
+            {permissions.canManageSettings && (
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Nouvelle catégorie..."
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddCategory()}
+                />
+                <Button onClick={handleAddCategory} size="icon">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {categoriesData && categoriesData.length > 0 ? (
                 categoriesData.map(cat => (
                   <Badge key={cat.id} variant="secondary" className="gap-1.5 py-1.5 px-3">
                     {cat.nom}
-                    <button 
-                      onClick={() => handleRemoveCategory(cat.id, cat.nom)}
-                      className="ml-1 hover:text-destructive transition-colors"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
+                    {permissions.canManageSettings && (
+                      <button 
+                        onClick={() => handleRemoveCategory(cat.id, cat.nom)}
+                        className="ml-1 hover:text-destructive transition-colors"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
                   </Badge>
                 ))
               ) : (
@@ -540,28 +546,32 @@ export default function Parametres() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex gap-2">
-              <Input
-                placeholder="Nouveau canal..."
-                value={newCanal}
-                onChange={(e) => setNewCanal(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleAddCanal()}
-              />
-              <Button onClick={handleAddCanal} size="icon">
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
+            {permissions.canManageSettings && (
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Nouveau canal..."
+                  value={newCanal}
+                  onChange={(e) => setNewCanal(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddCanal()}
+                />
+                <Button onClick={handleAddCanal} size="icon">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {canauxData && canauxData.length > 0 ? (
                 canauxData.map(canal => (
                   <Badge key={canal.id} variant="secondary" className="gap-1.5 py-1.5 px-3">
                     {canal.nom}
-                    <button 
-                      onClick={() => handleRemoveCanal(canal.id, canal.nom)}
-                      className="ml-1 hover:text-destructive transition-colors"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
+                    {permissions.canManageSettings && (
+                      <button 
+                        onClick={() => handleRemoveCanal(canal.id, canal.nom)}
+                        className="ml-1 hover:text-destructive transition-colors"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
                   </Badge>
                 ))
               ) : (
