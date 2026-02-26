@@ -268,6 +268,7 @@ export function UserManagement() {
     );
   }
 
+  if (users)console.log(users);
   return (
     <>
       <Card>
@@ -301,7 +302,7 @@ export function UserManagement() {
                 {users.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell className="font-medium">
-                      {user.full_name || "Sans nom"}
+                      {user.full_name || "Utilisateur"}
                       {user.id === currentUser?.id && (
                         <Badge variant="outline" className="ml-2 text-xs">Vous</Badge>
                       )}
@@ -463,21 +464,29 @@ export function UserManagement() {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label htmlFor="editRole">Rôle</Label>
-              <Select value={formRole} onValueChange={(v) => setFormRole(v as AppRole)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(['admin', 'gestionnaire', 'consultation'] as AppRole[]).map((role) => (
-                    <SelectItem key={role} value={role}>
-                      <div className="flex flex-col">
-                        <span>{ROLE_LABELS[role]}</span>
-                        <span className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="space-y-2">
+                {(["admin", "gestionnaire", "consultation"] as AppRole[]).map((role) => (
+                  <div
+                    key={role}
+                    className="flex items-start space-x-2 rounded-md border border-border bg-muted/40 px-3 py-2"
+                  >
+                    <Checkbox
+                      id={`edit-role-${role}`}
+                      checked={formRole === role}
+                      onCheckedChange={() => setFormRole(role)}
+                    />
+                    <Label
+                      htmlFor={`edit-role-${role}`}
+                      className="text-sm font-normal cursor-pointer flex-1"
+                    >
+                      <span className="block font-medium">{ROLE_LABELS[role]}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {ROLE_DESCRIPTIONS[role]}
+                      </span>
+                    </Label>
+                  </div>
+                ))}
+              </div>
             </div>
             {formRole !== 'admin' && residences && residences.length > 0 && (
               <div className="space-y-2">

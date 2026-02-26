@@ -375,37 +375,32 @@ export default function Parametres() {
             <CardTitle className="text-lg">Rôle par défaut des nouveaux utilisateurs</CardTitle>
           </div>
           <CardDescription>
-            Définissez le rôle attribué automatiquement aux nouveaux utilisateurs lors de leur inscription.
+            Vue d’ensemble des rôles disponibles et du rôle appliqué par défaut aux nouveaux utilisateurs.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1 space-y-2">
-              <Label>Rôle par défaut</Label>
-              <Select
-                value={defaultRole}
-                onValueChange={(value) => handleSaveDefaultRole(value as AppRole)}
-                disabled={updateParametres.isPending}
+          <div className="space-y-3">
+            {(["admin", "gestionnaire", "consultation"] as AppRole[]).map((role) => (
+              <div
+                key={role}
+                className="flex items-start justify-between gap-3 rounded-md border border-border bg-muted/40 px-4 py-3"
               >
-                <SelectTrigger className="w-full sm:w-[280px]">
-                  <SelectValue placeholder="Sélectionner un rôle" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(["admin", "gestionnaire", "consultation"] as AppRole[]).map((role) => (
-                    <SelectItem key={role} value={role}>
-                      <div className="flex flex-col">
-                        <span className="font-medium">{ROLE_LABELS[role]}</span>
-                        <span className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{ROLE_LABELS[role]}</span>
+                    {role === defaultRole && (
+                      <Badge variant="secondary" className="text-xs">
+                        Rôle actuel
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {ROLE_DESCRIPTIONS[role]}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
-          <p className="text-sm text-muted-foreground">
-            Rôle actuel : <Badge variant="secondary">{ROLE_LABELS[defaultRole]}</Badge>
-          </p>
         </CardContent>
       </Card>
 

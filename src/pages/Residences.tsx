@@ -39,8 +39,8 @@ import {
   Loader2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { useResidencesWithLogements, useCreateResidence, useDeleteResidence, Residence } from "@/hooks/useResidences";
-import { useLogements, useCreateLogement, useDeleteLogement, LogementWithResidence } from "@/hooks/useLogements";
+import { useResidencesWithLogements, useCreateResidence, useDeleteResidence, useUpdateResidence, Residence } from "@/hooks/useResidences";
+import { useLogements, useCreateLogement, useDeleteLogement, useUpdateLogement, LogementWithResidence } from "@/hooks/useLogements";
 import { useResidences } from "@/hooks/useResidences";
 import { formatXOF } from "@/lib/currency";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
@@ -69,6 +69,8 @@ export default function Residences() {
   // Form states
   const [residenceForm, setResidenceForm] = useState({ nom: "", adresse: "", description: "" });
   const [logementForm, setLogementForm] = useState({ nom: "", residence_id: "", prix_nuit: "", statut: "Disponible" });
+  const [editingResidence, setEditingResidence] = useState<Residence | null>(null);
+  const [editingLogement, setEditingLogement] = useState<LogementWithResidence | null>(null);
 
   const { data: residencesWithLogements, isLoading: loadingResidences } = useResidencesWithLogements();
   const { data: logements, isLoading: loadingLogements } = useLogements();
@@ -78,8 +80,10 @@ export default function Residences() {
   
   const createResidence = useCreateResidence();
   const deleteResidence = useDeleteResidence();
+  const updateResidence = useUpdateResidence();
   const createLogement = useCreateLogement();
   const deleteLogement = useDeleteLogement();
+  const updateLogement = useUpdateLogement();
 
   // Check if user can manage a specific residence (admin or owner)
   const canManageResidence = (residence: Residence & { logements?: any }) => {
@@ -113,12 +117,29 @@ export default function Residences() {
       return;
     }
     try {
-      await createResidence.mutateAsync(residenceForm);
-      toast({ title: "Résidence ajoutée", description: "La nouvelle résidence a été créée avec succès." });
+      if (editingResidence) {
+        await updateResidence.mutateAsync({
+          id: editingResidence.id,
+          nom: residenceForm.nom,
+          adresse: residenceForm.adresse,
+          description: residenceForm.description,
+        });
+        toast({ title: "Résidence mise à jour", description: "Les informations de la résidence ont été mises à jour avec succès." });
+      } else {
+        await createResidence.mutateAsync(residenceForm);
+        toast({ title: "Résidence ajoutée", description: "La nouvelle résidence a été créée avec succès." });
+      }
       setOpenResidenceDialog(false);
       setResidenceForm({ nom: "", adresse: "", description: "" });
+      setEditingResidence(null);
     } catch (error) {
-      toast({ variant: "destructive", title: "Erreur", description: "Impossible de créer la résidence." });
+      toast({ 
+        variant: "destructive", 
+        title: "Erreur", 
+        description: editingResidence 
+          ? "Impossible de mettre à jour la résidence." 
+          : "Impossible de créer la résidence." 
+      });
     }
   };
 
@@ -128,17 +149,35 @@ export default function Residences() {
       return;
     }
     try {
-      await createLogement.mutateAsync({
-        nom: logementForm.nom,
-        residence_id: logementForm.residence_id,
-        prix_nuit: parseFloat(logementForm.prix_nuit),
-        statut: logementForm.statut,
-      });
-      toast({ title: "Logement ajouté", description: "Le nouveau logement a été créé avec succès." });
+      if (editingLogement) {
+        await updateLogement.mutateAsync({
+          id: editingLogement.id,
+          nom: logementForm.nom,
+          residence_id: logementForm.residence_id,
+          prix_nuit: parseFloat(logementForm.prix_nuit),
+          statut: logementForm.statut,
+        });
+        toast({ title: "Logement mis à jour", description: "Les informations du logement ont été mises à jour avec succès." });
+      } else {
+        await createLogement.mutateAsync({
+          nom: logementForm.nom,
+          residence_id: logementForm.residence_id,
+          prix_nuit: parseFloat(logementForm.prix_nuit),
+          statut: logementForm.statut,
+        });
+        toast({ title: "Logement ajouté", description: "Le nouveau logement a été créé avec succès." });
+      }
       setOpenLogementDialog(false);
       setLogementForm({ nom: "", residence_id: "", prix_nuit: "", statut: "Disponible" });
+      setEditingLogement(null);
     } catch (error) {
-      toast({ variant: "destructive", title: "Erreur", description: "Impossible de créer le logement." });
+      toast({ 
+        variant: "destructive", 
+        title: "Erreur", 
+        description: editingLogement 
+          ? "Impossible de mettre à jour le logement." 
+          : "Impossible de créer le logement." 
+      });
     }
   };
 
@@ -213,7 +252,12 @@ export default function Residences() {
             <Dialog open={openResidenceDialog} onOpenChange={setOpenResidenceDialog}>
               {permissions.canCreateResidence && (
                 <DialogTrigger asChild>
-                  <Button>
+                  <Button
+                    onClick={() => {
+                      setEditingResidence(null);
+                      setResidenceForm({ nom: "", adresse: "", description: "" });
+                    }}
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     Ajouter une résidence
                   </Button>
@@ -221,9 +265,11 @@ export default function Residences() {
               )}
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Nouvelle résidence</DialogTitle>
+                  <DialogTitle>{editingResidence ? "Modifier la résidence" : "Nouvelle résidence"}</DialogTitle>
                   <DialogDescription>
-                    Ajoutez une nouvelle résidence à votre portefeuille.
+                    {editingResidence
+                      ? "Modifiez les informations de cette résidence."
+                      : "Ajoutez une nouvelle résidence à votre portefeuille."}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
@@ -259,9 +305,14 @@ export default function Residences() {
                   <Button variant="outline" onClick={() => setOpenResidenceDialog(false)}>
                     Annuler
                   </Button>
-                  <Button onClick={handleAddResidence} disabled={createResidence.isPending}>
-                    {createResidence.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                    Créer la résidence
+                  <Button 
+                    onClick={handleAddResidence} 
+                    disabled={createResidence.isPending || updateResidence.isPending}
+                  >
+                    {(createResidence.isPending || updateResidence.isPending) ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : null}
+                    {editingResidence ? "Enregistrer les modifications" : "Créer la résidence"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -278,7 +329,20 @@ export default function Residences() {
                     </div>
                     {canManageResidence(residence) && (
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8"
+                          onClick={() => {
+                            setEditingResidence(residence as Residence);
+                            setResidenceForm({
+                              nom: residence.nom || "",
+                              adresse: residence.adresse || "",
+                              description: residence.description || "",
+                            });
+                            setOpenResidenceDialog(true);
+                          }}
+                        >
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button 
@@ -329,7 +393,12 @@ export default function Residences() {
             <Dialog open={openLogementDialog} onOpenChange={setOpenLogementDialog}>
               {permissions.canCreateResidence && (
                 <DialogTrigger asChild>
-                  <Button>
+                  <Button
+                    onClick={() => {
+                      setEditingLogement(null);
+                      setLogementForm({ nom: "", residence_id: "", prix_nuit: "", statut: "Disponible" });
+                    }}
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     Ajouter un logement
                   </Button>
@@ -337,9 +406,11 @@ export default function Residences() {
               )}
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Nouveau logement</DialogTitle>
+                  <DialogTitle>{editingLogement ? "Modifier le logement" : "Nouveau logement"}</DialogTitle>
                   <DialogDescription>
-                    Ajoutez un nouveau logement à une résidence.
+                    {editingLogement
+                      ? "Modifiez les informations de ce logement."
+                      : "Ajoutez un nouveau logement à une résidence."}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
@@ -399,9 +470,14 @@ export default function Residences() {
                   <Button variant="outline" onClick={() => setOpenLogementDialog(false)}>
                     Annuler
                   </Button>
-                  <Button onClick={handleAddLogement} disabled={createLogement.isPending}>
-                    {createLogement.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                    Créer le logement
+                  <Button 
+                    onClick={handleAddLogement} 
+                    disabled={createLogement.isPending || updateLogement.isPending}
+                  >
+                    {(createLogement.isPending || updateLogement.isPending) ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : null}
+                    {editingLogement ? "Enregistrer les modifications" : "Créer le logement"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -438,7 +514,21 @@ export default function Residences() {
                   render: (item: LogementWithResidence) => (
                     canManageLogement(item) ? (
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8"
+                          onClick={() => {
+                            setEditingLogement(item);
+                            setLogementForm({
+                              nom: item.nom || "",
+                              residence_id: item.residence_id || "",
+                              prix_nuit: item.prix_nuit ? String(item.prix_nuit) : "",
+                              statut: item.statut || "Disponible",
+                            });
+                            setOpenLogementDialog(true);
+                          }}
+                        >
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button 

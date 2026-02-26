@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -11,8 +10,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
 interface PasswordConfirmationDialogProps {
@@ -115,7 +114,8 @@ export function PasswordConfirmationDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel onClick={handleCancel}>Annuler</AlertDialogCancel>
-          <AlertDialogAction
+          <Button
+            type="button"
             onClick={handleConfirm}
             disabled={isVerifying}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -128,7 +128,7 @@ export function PasswordConfirmationDialog({
             ) : (
               "Confirmer la suppression"
             )}
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
