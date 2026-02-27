@@ -1,10 +1,10 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { 
-  LayoutDashboard, 
-  Building2, 
-  CalendarCheck, 
-  Wallet, 
-  Users, 
+import {
+  LayoutDashboard,
+  Building2,
+  CalendarCheck,
+  Wallet,
+  Users,
   Handshake,
   Settings,
   ChevronLeft,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSidebar } from "@/contexts/SidebarContext";
 
@@ -82,7 +83,8 @@ export function AppSidebar() {
         <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
           {menuItems.map((item) => {
             const isActive = location.pathname === item.path;
-            return (
+
+            const link = (
               <NavLink
                 key={item.path}
                 to={item.path}
@@ -102,6 +104,19 @@ export function AppSidebar() {
                 <item.icon className="h-5 w-5 flex-shrink-0" />
                 {!collapsed && <span>{item.label}</span>}
               </NavLink>
+            );
+
+            if (!collapsed) {
+              return link;
+            }
+
+            return (
+              <Tooltip key={item.path}>
+                <TooltipTrigger asChild>{link}</TooltipTrigger>
+                <TooltipContent side="right">
+                  {item.label}
+                </TooltipContent>
+              </Tooltip>
             );
           })}
         </nav>
