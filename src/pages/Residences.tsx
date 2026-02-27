@@ -570,7 +570,7 @@ export default function Residences() {
         onOpenChange={setShowPasswordDialog}
         onConfirm={handleConfirmDelete}
         title={deleteType === "residence" ? "Supprimer la résidence" : "Supprimer le logement"}
-        description={`Cette action est irréversible. Entrez votre mot de passe pour confirmer la suppression de ${deleteType === "residence" ? "cette résidence et tous ses logements" : "ce logement"}.`}
+        description={`Cette action est irréversible. Confirmez la suppression de ${deleteType === "residence" ? "cette résidence et tous ses logements" : "ce logement"}.`}
       />
     </div>
   );

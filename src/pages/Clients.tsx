@@ -620,7 +620,7 @@ export default function Clients() {
         onOpenChange={setDeleteDialog}
         onConfirm={handleDeleteClient}
         title="Supprimer ce client ?"
-        description={`Cette action est irréversible. Le client "${clientToDelete?.nom}" sera définitivement supprimé. Entrez votre mot de passe pour confirmer.`}
+        description={`Cette action est irréversible. Le client "${clientToDelete?.nom}" sera définitivement supprimé.`}
       />
     </div>
   );
