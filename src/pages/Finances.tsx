@@ -36,10 +36,11 @@ import {
   ArrowDownCircle,
   Calculator,
   Loader2,
-  RotateCcw
+  RotateCcw,
+  Trash2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useUpdateEntree, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
+import { useEntrees, useDepenses, useCreateEntree, useCreateDepense, useUpdateEntree, useDeleteEntree, useCategoriesDepenses, EntreeWithReservation, DepenseWithResidence } from "@/hooks/useFinances";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,6 +77,8 @@ export default function Finances() {
   });
   const [openEntreeDialog, setOpenEntreeDialog] = useState(false);
   const [openDepenseDialog, setOpenDepenseDialog] = useState(false);
+  const [openDeleteEntreeDialog, setOpenDeleteEntreeDialog] = useState(false);
+  const [entreeToDelete, setEntreeToDelete] = useState<EntreeWithReservation | null>(null);
 
   // Current month label for display
   const currentMonthLabel = format(now, "MMMM yyyy", { locale: fr });
@@ -106,6 +109,7 @@ export default function Finances() {
   const createEntree = useCreateEntree();
   const createDepense = useCreateDepense();
   const updateEntree = useUpdateEntree();
+  const deleteEntree = useDeleteEntree();
   const { permissions } = useRolePermissions();
 
   const getPaymentStatusLabel = (status: string) => {
@@ -135,6 +139,22 @@ export default function Finances() {
     }
   };
 
+  const handleDeleteEntree = async (entree: EntreeWithReservation) => {
+    const clientName = entree.reservations?.clients?.nom || undefined;
+    try {
+      await deleteEntree.mutateAsync({ id: entree.id, clientName });
+      toast({ title: "Entrée supprimée", description: "L'entrée a été supprimée avec succès." });
+      setOpenDeleteEntreeDialog(false);
+      setEntreeToDelete(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erreur", description: "Impossible de supprimer l'entrée." });
+    }
+  };
+
+  const handleConfirmDeleteEntree = async () => {
+    if (!entreeToDelete) return;
+    await handleDeleteEntree(entreeToDelete);
+  };
   // Filter by date range
   const filterByDateRange = <T extends { date: string }>(items: T[] | undefined): T[] => {
     if (!items) return [];
@@ -459,6 +479,15 @@ export default function Finances() {
                             <AlertCircle className="h-4 w-4 mr-2 text-destructive" />
                             Marquer Non payée
                           </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setEntreeToDelete(item);
+                              setOpenDeleteEntreeDialog(true);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 mr-2 text-destructive" />
+                            Supprimer
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     ) : null
@@ -473,6 +502,65 @@ export default function Finances() {
               <p className="text-muted-foreground">Aucune entrée pour le moment</p>
             </div>
           )}
+
+          <Dialog
+            open={openDeleteEntreeDialog}
+            onOpenChange={(open) => {
+              setOpenDeleteEntreeDialog(open);
+              if (!open) setEntreeToDelete(null);
+            }}
+          >
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Confirmer la suppression</DialogTitle>
+                <DialogDescription>
+                  Êtes-vous sûr de vouloir supprimer cette entrée&nbsp;?
+                  Cette action est irréversible.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="py-4 space-y-2 text-sm">
+                {entreeToDelete && (
+                  <>
+                    <p>
+                      <span className="font-semibold">Client :</span>{" "}
+                      {entreeToDelete.reservations?.clients?.nom || "N/A"}
+                    </p>
+                    <p>
+                      <span className="font-semibold">Logement :</span>{" "}
+                      {entreeToDelete.reservations?.logements?.nom || "N/A"}
+                    </p>
+                    <p>
+                      <span className="font-semibold">Date :</span>{" "}
+                      {format(new Date(entreeToDelete.date), "dd/MM/yyyy")}
+                    </p>
+                    <p>
+                      <span className="font-semibold">Montant :</span>{" "}
+                      {formatXOF(Number(entreeToDelete.montant))}
+                    </p>
+                  </>
+                )}
+              </div>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => setOpenDeleteEntreeDialog(false)}
+                  disabled={deleteEntree.isPending}
+                >
+                  Annuler
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={handleConfirmDeleteEntree}
+                  disabled={deleteEntree.isPending}
+                >
+                  {deleteEntree.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : null}
+                  Supprimer
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </TabsContent>
 
         <TabsContent value="depenses" className="space-y-4">

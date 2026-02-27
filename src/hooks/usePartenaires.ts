@@ -98,8 +98,13 @@ export function useDeletePartenaire() {
         .delete()
         .eq("id", id);
       if (error) throw error;
+      return id;
     },
-    onSuccess: () => {
+    onSuccess: (deletedId) => {
+      queryClient.setQueryData<PartenaireWithStats[] | undefined>(
+        ["partenaires"],
+        (old) => old?.filter((p) => p.id !== deletedId)
+      );
       queryClient.invalidateQueries({ queryKey: ["partenaires"] });
     },
   });

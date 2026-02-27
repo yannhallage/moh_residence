@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -32,6 +32,13 @@ export function PasswordConfirmationDialog({
   const [password, setPassword] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [open]);
 
   const handleConfirm = async () => {
     if (!password.trim()) {
@@ -94,6 +101,9 @@ export function PasswordConfirmationDialog({
           <Input
             id="password-confirm"
             type="password"
+            name="current-password"
+            autoComplete="current-password"
+            ref={inputRef}
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
