@@ -1,11 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { startOfMonth, endOfMonth, eachMonthOfInterval, subMonths, format, isWithinInterval, differenceInDays } from "date-fns";
+import {
+  startOfMonth,
+  endOfMonth,
+  eachMonthOfInterval,
+  subMonths,
+  format,
+  isWithinInterval,
+  differenceInDays,
+  startOfDay,
+  endOfDay,
+} from "date-fns";
 import { fr } from "date-fns/locale";
+import type { DateRange } from "react-day-picker";
 
-export function useDashboardStats() {
+export function useDashboardStats(dateRange?: DateRange) {
   return useQuery({
-    queryKey: ["dashboard-stats"],
+    queryKey: [
+      "dashboard-stats",
+      {
+        from: dateRange?.from ? dateRange.from.toISOString() : null,
+        to: dateRange?.to ? dateRange.to.toISOString() : null,
+      },
+    ],
     queryFn: async () => {
       // Fetch reservations
       const { data: reservations } = await supabase
@@ -33,16 +50,26 @@ export function useDashboardStats() {
         .from("partenaires")
         .select("id, nom");
 
-      // Current month boundaries
+      // Période de référence (par défaut : mois courant, sinon période personnalisée)
       const now = new Date();
-      const currentMonthStart = startOfMonth(now);
-      const currentMonthEnd = endOfMonth(now);
-      const daysInMonth = differenceInDays(currentMonthEnd, currentMonthStart) + 1;
+      const defaultStart = startOfMonth(now);
+      const defaultEnd = endOfMonth(now);
 
-      // Filter reservations for current month (by entry date)
+      const periodStart = dateRange?.from
+        ? startOfDay(dateRange.from)
+        : defaultStart;
+      const periodEnd = dateRange?.to
+        ? endOfDay(dateRange.to)
+        : dateRange?.from
+        ? endOfDay(dateRange.from)
+        : defaultEnd;
+
+      const daysInPeriod = differenceInDays(periodEnd, periodStart) + 1;
+
+      // Filter reservations for selected period (par date d'entrée)
       const currentMonthReservations = reservations?.filter(r => {
         const entree = new Date(r.date_entree);
-        return isWithinInterval(entree, { start: currentMonthStart, end: currentMonthEnd });
+        return isWithinInterval(entree, { start: periodStart, end: periodEnd });
       }) || [];
 
       // Calculate stats for current month
@@ -50,33 +77,33 @@ export function useDashboardStats() {
       const confirmedReservations = currentMonthReservations.filter(r => r.statut === "Confirmée" || r.statut === "Prolongée").length;
       const totalLogements = logements?.length || 0;
       
-      // Calculate occupancy rate based on actual reservations for current month
+      // Calculate occupancy rate based on actual reservations for selected period
       let occupiedDays = 0;
       reservations?.forEach(r => {
         if (r.statut === "Annulée") return;
         const entree = new Date(r.date_entree);
         const sortie = new Date(r.date_sortie);
         
-        // Check if reservation overlaps with current month
-        if (entree <= currentMonthEnd && sortie >= currentMonthStart) {
-          const overlapStart = entree < currentMonthStart ? currentMonthStart : entree;
-          const overlapEnd = sortie > currentMonthEnd ? currentMonthEnd : sortie;
+        // Check if reservation overlaps with selected period
+        if (entree <= periodEnd && sortie >= periodStart) {
+          const overlapStart = entree < periodStart ? periodStart : entree;
+          const overlapEnd = sortie > periodEnd ? periodEnd : sortie;
           occupiedDays += differenceInDays(overlapEnd, overlapStart);
         }
       });
       
-      const maxOccupiedDays = totalLogements * daysInMonth;
+      const maxOccupiedDays = totalLogements * daysInPeriod;
       const occupancyRate = maxOccupiedDays > 0 ? Math.round((occupiedDays / maxOccupiedDays) * 100) : 0;
 
-      // Filter entrees and depenses for current month
+      // Filter entrees and depenses for selected period
       const currentMonthEntrees = entrees?.filter(e => {
         const eDate = new Date(e.date);
-        return isWithinInterval(eDate, { start: currentMonthStart, end: currentMonthEnd });
+        return isWithinInterval(eDate, { start: periodStart, end: periodEnd });
       }) || [];
 
       const currentMonthDepenses = depenses?.filter(d => {
         const dDate = new Date(d.date);
-        return isWithinInterval(dDate, { start: currentMonthStart, end: currentMonthEnd });
+        return isWithinInterval(dDate, { start: periodStart, end: periodEnd });
       }) || [];
 
       const totalRevenue = currentMonthEntrees.reduce((sum, e) => sum + Number(e.montant), 0);
@@ -211,8 +238,17 @@ export function useDashboardStats() {
         };
       });
 
-      // Current month label for display
-      const currentMonthLabel = format(now, "MMMM yyyy", { locale: fr });
+      // Libellé de la période pour l'affichage
+      let currentMonthLabel: string;
+      if (dateRange?.from && dateRange?.to) {
+        const fromLabel = format(dateRange.from, "dd MMM yyyy", { locale: fr });
+        const toLabel = format(dateRange.to, "dd MMM yyyy", { locale: fr });
+        currentMonthLabel = `${fromLabel} - ${toLabel}`;
+      } else if (dateRange?.from) {
+        currentMonthLabel = format(dateRange.from, "dd MMM yyyy", { locale: fr });
+      } else {
+        currentMonthLabel = format(now, "MMMM yyyy", { locale: fr });
+      }
 
       return {
         totalReservations,

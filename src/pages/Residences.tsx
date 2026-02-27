@@ -28,12 +28,12 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { 
-  Plus, 
-  Building2, 
-  Home, 
-  Search, 
-  Edit, 
+import {
+  Plus,
+  Building2,
+  Home,
+  Search,
+  Edit,
   Trash2,
   MapPin,
   Loader2
@@ -65,7 +65,7 @@ export default function Residences() {
   const [logementToDelete, setLogementToDelete] = useState<string | null>(null);
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [deleteType, setDeleteType] = useState<"residence" | "logement" | null>(null);
-  
+
   // Form states
   const [residenceForm, setResidenceForm] = useState({ nom: "", adresse: "", description: "" });
   const [logementForm, setLogementForm] = useState({ nom: "", residence_id: "", prix_nuit: "", statut: "Disponible" });
@@ -77,7 +77,7 @@ export default function Residences() {
   const { data: residences } = useResidences();
   const { role, permissions } = useRolePermissions();
   const { user } = useAuth();
-  
+
   const createResidence = useCreateResidence();
   const deleteResidence = useDeleteResidence();
   const updateResidence = useUpdateResidence();
@@ -101,12 +101,12 @@ export default function Residences() {
     return false;
   };
 
-  const filteredResidences = residencesWithLogements?.filter(r => 
+  const filteredResidences = residencesWithLogements?.filter(r =>
     r.nom.toLowerCase().includes(searchResidence.toLowerCase()) ||
     r.adresse.toLowerCase().includes(searchResidence.toLowerCase())
   ) || [];
 
-  const filteredLogements = logements?.filter(l => 
+  const filteredLogements = logements?.filter(l =>
     l.nom.toLowerCase().includes(searchLogement.toLowerCase()) ||
     l.residences?.nom.toLowerCase().includes(searchLogement.toLowerCase())
   ) || [];
@@ -133,12 +133,12 @@ export default function Residences() {
       setResidenceForm({ nom: "", adresse: "", description: "" });
       setEditingResidence(null);
     } catch (error) {
-      toast({ 
-        variant: "destructive", 
-        title: "Erreur", 
-        description: editingResidence 
-          ? "Impossible de mettre à jour la résidence." 
-          : "Impossible de créer la résidence." 
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: editingResidence
+          ? "Impossible de mettre à jour la résidence."
+          : "Impossible de créer la résidence."
       });
     }
   };
@@ -171,12 +171,12 @@ export default function Residences() {
       setLogementForm({ nom: "", residence_id: "", prix_nuit: "", statut: "Disponible" });
       setEditingLogement(null);
     } catch (error) {
-      toast({ 
-        variant: "destructive", 
-        title: "Erreur", 
-        description: editingLogement 
-          ? "Impossible de mettre à jour le logement." 
-          : "Impossible de créer le logement." 
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: editingLogement
+          ? "Impossible de mettre à jour le logement."
+          : "Impossible de créer le logement."
       });
     }
   };
@@ -221,8 +221,8 @@ export default function Residences() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <PageHeader 
-        title="Résidences & Logements" 
+      <PageHeader
+        title="Résidences & Logements"
         description="Gérez vos biens immobiliers"
       />
 
@@ -243,6 +243,12 @@ export default function Residences() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                type="search"
+                // autoComplete="off"
+                // autoCorrect="off"
+                // autoCapitalize="none"
+                // spellCheck={false}
+                name="residence-search"
                 placeholder="Rechercher une résidence..."
                 value={searchResidence}
                 onChange={(e) => setSearchResidence(e.target.value)}
@@ -275,17 +281,17 @@ export default function Residences() {
                 <div className="space-y-4 py-4">
                   <div className="space-y-2">
                     <Label htmlFor="nom">Nom de la résidence *</Label>
-                    <Input 
-                      id="nom" 
-                      placeholder="Ex: Résidence Soleil" 
+                    <Input
+                      id="nom"
+                      placeholder="Ex: Résidence Soleil"
                       value={residenceForm.nom}
                       onChange={(e) => setResidenceForm({ ...residenceForm, nom: e.target.value })}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="adresse">Adresse *</Label>
-                    <Input 
-                      id="adresse" 
+                    <Input
+                      id="adresse"
                       placeholder="Adresse complète"
                       value={residenceForm.adresse}
                       onChange={(e) => setResidenceForm({ ...residenceForm, adresse: e.target.value })}
@@ -293,8 +299,8 @@ export default function Residences() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="description">Description</Label>
-                    <Textarea 
-                      id="description" 
+                    <Textarea
+                      id="description"
                       placeholder="Description de la résidence..."
                       value={residenceForm.description}
                       onChange={(e) => setResidenceForm({ ...residenceForm, description: e.target.value })}
@@ -305,8 +311,8 @@ export default function Residences() {
                   <Button variant="outline" onClick={() => setOpenResidenceDialog(false)}>
                     Annuler
                   </Button>
-                  <Button 
-                    onClick={handleAddResidence} 
+                  <Button
+                    onClick={handleAddResidence}
                     disabled={createResidence.isPending || updateResidence.isPending}
                   >
                     {(createResidence.isPending || updateResidence.isPending) ? (
@@ -329,9 +335,9 @@ export default function Residences() {
                     </div>
                     {canManageResidence(residence) && (
                       <div className="flex gap-1">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-8 w-8"
                           onClick={() => {
                             setEditingResidence(residence as Residence);
@@ -345,9 +351,9 @@ export default function Residences() {
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-8 w-8 text-destructive hover:text-destructive"
                           onClick={() => initiateDeleteResidence(residence.id)}
                         >
@@ -384,6 +390,9 @@ export default function Residences() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                type="search"
+                // autoComplete="off"
+                name="logement-search"
                 placeholder="Rechercher un logement..."
                 value={searchLogement}
                 onChange={(e) => setSearchLogement(e.target.value)}
@@ -416,8 +425,8 @@ export default function Residences() {
                 <div className="space-y-4 py-4">
                   <div className="space-y-2">
                     <Label htmlFor="code">Nom du logement *</Label>
-                    <Input 
-                      id="code" 
+                    <Input
+                      id="code"
                       placeholder="Ex: Appartement A1"
                       value={logementForm.nom}
                       onChange={(e) => setLogementForm({ ...logementForm, nom: e.target.value })}
@@ -425,7 +434,7 @@ export default function Residences() {
                   </div>
                   <div className="space-y-2">
                     <Label>Résidence associée *</Label>
-                    <Select 
+                    <Select
                       value={logementForm.residence_id}
                       onValueChange={(value) => setLogementForm({ ...logementForm, residence_id: value })}
                     >
@@ -441,9 +450,9 @@ export default function Residences() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="prix">Prix par nuit (FCFA) *</Label>
-                    <Input 
-                      id="prix" 
-                      type="number" 
+                    <Input
+                      id="prix"
+                      type="number"
                       placeholder="100"
                       value={logementForm.prix_nuit}
                       onChange={(e) => setLogementForm({ ...logementForm, prix_nuit: e.target.value })}
@@ -451,7 +460,7 @@ export default function Residences() {
                   </div>
                   <div className="space-y-2">
                     <Label>Statut</Label>
-                    <Select 
+                    <Select
                       value={logementForm.statut}
                       onValueChange={(value) => setLogementForm({ ...logementForm, statut: value })}
                     >
@@ -470,8 +479,8 @@ export default function Residences() {
                   <Button variant="outline" onClick={() => setOpenLogementDialog(false)}>
                     Annuler
                   </Button>
-                  <Button 
-                    onClick={handleAddLogement} 
+                  <Button
+                    onClick={handleAddLogement}
                     disabled={createLogement.isPending || updateLogement.isPending}
                   >
                     {(createLogement.isPending || updateLogement.isPending) ? (
@@ -488,18 +497,18 @@ export default function Residences() {
             <DataTable
               columns={[
                 { key: "nom", header: "Nom" },
-                { 
-                  key: "residence", 
+                {
+                  key: "residence",
                   header: "Résidence",
                   render: (item: LogementWithResidence) => item.residences?.nom || "N/A"
                 },
-            { 
-              key: "prix_nuit", 
-              header: "Prix/nuit",
-              render: (item: LogementWithResidence) => <span className="font-medium">{formatXOF(item.prix_nuit)}</span>
-            },
-                { 
-                  key: "statut", 
+                {
+                  key: "prix_nuit",
+                  header: "Prix/nuit",
+                  render: (item: LogementWithResidence) => <span className="font-medium">{formatXOF(item.prix_nuit)}</span>
+                },
+                {
+                  key: "statut",
                   header: "Statut",
                   render: (item: LogementWithResidence) => (
                     <StatusBadge variant={getStatusVariant(item.statut)}>
@@ -514,9 +523,9 @@ export default function Residences() {
                   render: (item: LogementWithResidence) => (
                     canManageLogement(item) ? (
                       <div className="flex justify-end gap-1">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-8 w-8"
                           onClick={() => {
                             setEditingLogement(item);
@@ -531,9 +540,9 @@ export default function Residences() {
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-8 w-8 text-destructive hover:text-destructive"
                           onClick={() => initiateDeleteLogement(item.id)}
                         >
@@ -561,7 +570,7 @@ export default function Residences() {
         onOpenChange={setShowPasswordDialog}
         onConfirm={handleConfirmDelete}
         title={deleteType === "residence" ? "Supprimer la résidence" : "Supprimer le logement"}
-        description={`Cette action est irréversible. Entrez votre mot de passe pour confirmer la suppression de ${deleteType === "residence" ? "cette résidence et tous ses logements" : "ce logement"}.`}
+        description={`Cette action est irréversible. Confirmez la suppression de ${deleteType === "residence" ? "cette résidence et tous ses logements" : "ce logement"}.`}
       />
     </div>
   );

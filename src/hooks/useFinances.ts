@@ -185,6 +185,29 @@ export function useCreateDepense() {
   });
 }
 
+export function useDeleteEntree() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, clientName }: { id: string; clientName?: string }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
+
+      const { error } = await supabase.from("entrees").delete().eq("id", id);
+      if (error) throw error;
+
+      await logActivity(user.id, "delete", "entree", id, clientName);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["entrees"] });
+      queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["client-receivables"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["activity-logs"] });
+    },
+  });
+}
+
 export function useCategoriesDepenses() {
   return useQuery({
     queryKey: ["categories-depenses"],

@@ -63,7 +63,7 @@ export default function Dashboard() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [residenceFilter, setResidenceFilter] = useState("all");
   
-  const { data: stats, isLoading } = useDashboardStats();
+  const { data: stats, isLoading } = useDashboardStats(dateRange);
   const { data: residences } = useResidences();
   const { role, permissions, isLoading: isLoadingRole } = useRolePermissions();
 

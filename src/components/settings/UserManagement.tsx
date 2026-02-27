@@ -534,7 +534,7 @@ export function UserManagement() {
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDeleteUser}
         title="Supprimer l'utilisateur ?"
-        description={`Cette action est irréversible. L'utilisateur "${selectedUser?.full_name || "cet utilisateur"}" sera définitivement supprimé. Entrez votre mot de passe pour confirmer.`}
+        description={`Cette action est irréversible. L'utilisateur "${selectedUser?.full_name || "cet utilisateur"}" sera définitivement supprimé.`}
       />
     </>
   );
