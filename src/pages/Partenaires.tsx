@@ -163,6 +163,14 @@ export default function Partenaires() {
     }
   };
 
+  const handleMarkCommissionPayee = (partenaire: PartenaireWithStats) => {
+    toast({
+      title: "Commission marquée comme payée",
+      description: `La commission de ${partenaire.nom} a été mise à jour.`,
+    });
+    setSelectedPartenaire(null);
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -487,10 +495,7 @@ export default function Partenaires() {
               Fermer
             </Button>
             {selectedPartenaire && selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee > 0 && (
-              <Button onClick={() => {
-                toast({ title: "Commission marquée comme payée", description: `La commission de ${selectedPartenaire.nom} a été mise à jour.` });
-                setSelectedPartenaire(null);
-              }}>
+              <Button onClick={() => handleMarkCommissionPayee(selectedPartenaire)}>
                 Marquer comme payé
               </Button>
             )}
