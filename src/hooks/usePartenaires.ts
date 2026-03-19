@@ -27,7 +27,7 @@ export function usePartenaires() {
         .from("reservations")
         .select("partenaire_id, montant_total");
 
-      const partenairesWithStats: PartenaireWithStats[] = partenaires.map(partenaire => {
+      const partenairesWithStats: PartenaireWithStats[] = partenaires.map((partenaire: Partenaire & { commission_payee?: number | null }) => {
         const partenaireReservations = reservations?.filter(r => r.partenaire_id === partenaire.id) || [];
         const caGenere = partenaireReservations.reduce((sum, r) => sum + Number(r.montant_total), 0);
         const commissionDue = partenaire.type_commission === "pourcentage"
@@ -39,7 +39,7 @@ export function usePartenaires() {
           reservations: partenaireReservations.length,
           caGenere,
           commissionDue: Math.round(commissionDue),
-          commissionPayee: 0, // TODO: Track paid commissions
+          commissionPayee: Number(partenaire.commission_payee ?? 0),
         };
       });
 
@@ -61,6 +61,27 @@ export function useCreatePartenaire() {
         .insert({ ...partenaire, user_id: user.id })
         .select()
         .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["partenaires"] });
+    },
+  });
+}
+
+export function useMarkCommissionPayee() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (partenaire: PartenaireWithStats) => {
+      const { data, error } = await supabase
+        .from("partenaires")
+        .update({ commission_payee: partenaire.commissionDue } as any)
+        .eq("id", partenaire.id)
+        .select()
+        .single();
+
       if (error) throw error;
       return data;
     },

@@ -42,7 +42,7 @@ import {
   Trash2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { usePartenaires, useCreatePartenaire, useUpdatePartenaire, useDeletePartenaire, PartenaireWithStats } from "@/hooks/usePartenaires";
+import { usePartenaires, useCreatePartenaire, useUpdatePartenaire, useDeletePartenaire, useMarkCommissionPayee, PartenaireWithStats } from "@/hooks/usePartenaires";
 import { formatXOF } from "@/lib/currency";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { PasswordConfirmationDialog } from "@/components/ui/password-confirmation-dialog";
@@ -81,6 +81,7 @@ export default function Partenaires() {
   const createPartenaire = useCreatePartenaire();
   const updatePartenaire = useUpdatePartenaire();
   const deletePartenaire = useDeletePartenaire();
+  const markCommissionPayee = useMarkCommissionPayee();
   const { permissions } = useRolePermissions();
 
   const totalCA = partenaires?.reduce((sum, p) => sum + p.caGenere, 0) || 0;
@@ -164,11 +165,22 @@ export default function Partenaires() {
   };
 
   const handleMarkCommissionPayee = (partenaire: PartenaireWithStats) => {
-    toast({
-      title: "Commission marquée comme payée",
-      description: `La commission de ${partenaire.nom} a été mise à jour.`,
+    markCommissionPayee.mutate(partenaire, {
+      onSuccess: () => {
+        toast({
+          title: "Commission marquée comme payée",
+          description: `La commission de ${partenaire.nom} a été mise à jour.`,
+        });
+        setSelectedPartenaire(null);
+      },
+      onError: () => {
+        toast({
+          variant: "destructive",
+          title: "Erreur",
+          description: "Impossible de marquer la commission comme payée.",
+        });
+      },
     });
-    setSelectedPartenaire(null);
   };
 
   if (isLoading) {
@@ -434,60 +446,86 @@ export default function Partenaires() {
           </DialogHeader>
           {selectedPartenaire && (
             <div className="space-y-6 py-4">
-              <div className="flex items-center gap-4">
-                <div className="h-14 w-14 rounded-lg bg-accent/10 flex items-center justify-center">
-                  <Handshake className="h-6 w-6 text-accent" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold">{selectedPartenaire.nom}</h3>
-                  <p className="text-sm text-muted-foreground">{selectedPartenaire.contact || "-"}</p>
-                </div>
-              </div>
+              {(() => {
+                const restant = selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee;
+                const isPaye = restant <= 0 && selectedPartenaire.commissionDue > 0;
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Type de commission</p>
-                  <p className="text-sm font-medium">
-                    {selectedPartenaire.type_commission === "pourcentage" ? "Pourcentage" : "Montant fixe"}
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Valeur</p>
-                  <p className="text-sm font-medium">
-                    {selectedPartenaire.type_commission === "pourcentage" 
-                      ? `${selectedPartenaire.taux_commission}%` 
-                      : formatXOF(selectedPartenaire.taux_commission)}
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Réservations apportées</p>
-                  <p className="text-sm font-medium">{selectedPartenaire.reservations}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">CA généré</p>
-                  <p className="text-sm font-medium">{formatXOF(selectedPartenaire.caGenere)}</p>
-                </div>
-              </div>
+                return (
+                  <>
+                    <div className="flex items-center gap-4">
+                      <div className="h-14 w-14 rounded-lg bg-accent/10 flex items-center justify-center">
+                        <Handshake className="h-6 w-6 text-accent" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold">{selectedPartenaire.nom}</h3>
+                        <p className="text-sm text-muted-foreground">{selectedPartenaire.contact || "-"}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <StatusBadge variant={isPaye ? "success" : "warning"}>
+                            {isPaye ? "Payé" : "Non payé"}
+                          </StatusBadge>
+                          {!isPaye && (
+                            <p className="text-xs text-muted-foreground">
+                              Montant restant :{" "}
+                              <span className="font-medium text-warning">
+                                {formatXOF(restant)}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
-              <div className="space-y-3">
-                <h4 className="text-sm font-semibold">Commissions</h4>
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="bg-secondary/50 rounded-lg p-3 text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Due</p>
-                    <p className="font-semibold text-sm">{formatXOF(selectedPartenaire.commissionDue)}</p>
-                  </div>
-                  <div className="bg-success/10 rounded-lg p-3 text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Payée</p>
-                    <p className="font-semibold text-success text-sm">{formatXOF(selectedPartenaire.commissionPayee)}</p>
-                  </div>
-                  <div className="bg-warning/10 rounded-lg p-3 text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Restant</p>
-                    <p className="font-semibold text-warning text-sm">
-                      {formatXOF(selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee)}
-                    </p>
-                  </div>
-                </div>
-              </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">Type de commission</p>
+                        <p className="text-sm font-medium">
+                          {selectedPartenaire.type_commission === "pourcentage" ? "Pourcentage" : "Montant fixe"}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">Valeur</p>
+                        <p className="text-sm font-medium">
+                          {selectedPartenaire.type_commission === "pourcentage" 
+                            ? `${selectedPartenaire.taux_commission}%` 
+                            : formatXOF(selectedPartenaire.taux_commission)}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">Réservations apportées</p>
+                        <p className="text-sm font-medium">{selectedPartenaire.reservations}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">CA généré</p>
+                        <p className="text-sm font-medium">{formatXOF(selectedPartenaire.caGenere)}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-semibold">Commissions</h4>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="bg-secondary/50 rounded-lg p-3 text-center">
+                          <p className="text-xs text-muted-foreground mb-1">Due</p>
+                          <p className="font-semibold text-sm">
+                            {formatXOF(selectedPartenaire.commissionDue)}
+                          </p>
+                        </div>
+                        <div className="bg-success/10 rounded-lg p-3 text-center">
+                          <p className="text-xs text-muted-foreground mb-1">Payée</p>
+                          <p className="font-semibold text-success text-sm">
+                            {formatXOF(selectedPartenaire.commissionPayee)}
+                          </p>
+                        </div>
+                        <div className="bg-warning/10 rounded-lg p-3 text-center">
+                          <p className="text-xs text-muted-foreground mb-1">Restant</p>
+                          <p className="font-semibold text-warning text-sm">
+                            {formatXOF(restant)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           )}
           <DialogFooter>
