@@ -325,6 +325,8 @@ export type Database = {
       }
       partenaires: {
         Row: {
+          commission_payee: number
+          commission_restant: number
           contact: string | null
           created_at: string
           id: string
@@ -335,6 +337,8 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          commission_payee?: number
+          commission_restant?: number
           contact?: string | null
           created_at?: string
           id?: string
@@ -345,6 +349,8 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          commission_payee?: number
+          commission_restant?: number
           contact?: string | null
           created_at?: string
           id?: string

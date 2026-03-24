@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { z } from "zod";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -42,7 +42,7 @@ import {
   Trash2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { usePartenaires, useCreatePartenaire, useUpdatePartenaire, useDeletePartenaire, useMarkCommissionPayee, PartenaireWithStats } from "@/hooks/usePartenaires";
+import { usePartenaires, useCreatePartenaire, useUpdatePartenaire, useDeletePartenaire, useRecordCommissionPayment, PartenaireWithStats } from "@/hooks/usePartenaires";
 import { formatXOF } from "@/lib/currency";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { PasswordConfirmationDialog } from "@/components/ui/password-confirmation-dialog";
@@ -76,23 +76,34 @@ export default function Partenaires() {
     type_commission: "pourcentage",
     taux_commission: "",
   });
+  const [paymentMontant, setPaymentMontant] = useState("");
 
   const { data: partenaires, isLoading } = usePartenaires();
   const createPartenaire = useCreatePartenaire();
   const updatePartenaire = useUpdatePartenaire();
   const deletePartenaire = useDeletePartenaire();
-  const markCommissionPayee = useMarkCommissionPayee();
+  const recordCommissionPayment = useRecordCommissionPayment();
   const { permissions } = useRolePermissions();
 
   const totalCA = partenaires?.reduce((sum, p) => sum + p.caGenere, 0) || 0;
   const totalCommissionDue = partenaires?.reduce((sum, p) => sum + p.commissionDue, 0) || 0;
   const totalCommissionPayee = partenaires?.reduce((sum, p) => sum + p.commissionPayee, 0) || 0;
-  const commissionEnAttente = totalCommissionDue - totalCommissionPayee;
+  const commissionEnAttente =
+    partenaires?.reduce((sum, p) => sum + p.commissionRestant, 0) || 0;
 
   const filteredPartenaires = partenaires?.filter(p => 
     p.nom.toLowerCase().includes(search.toLowerCase()) ||
     (p.contact?.toLowerCase().includes(search.toLowerCase()) || false)
   ) || [];
+
+  useEffect(() => {
+    if (!selectedPartenaire) {
+      setPaymentMontant("");
+      return;
+    }
+    const restant = selectedPartenaire.commissionRestant;
+    setPaymentMontant(restant > 0 ? String(restant) : "");
+  }, [selectedPartenaire]);
 
   const handleAddPartenaire = async () => {
     try {
@@ -164,23 +175,50 @@ export default function Partenaires() {
     }
   };
 
-  const handleMarkCommissionPayee = (partenaire: PartenaireWithStats) => {
-    markCommissionPayee.mutate(partenaire, {
-      onSuccess: () => {
-        toast({
-          title: "Commission marquée comme payée",
-          description: `La commission de ${partenaire.nom} a été mise à jour.`,
-        });
-        setSelectedPartenaire(null);
-      },
-      onError: () => {
-        toast({
-          variant: "destructive",
-          title: "Erreur",
-          description: "Impossible de marquer la commission comme payée.",
-        });
-      },
-    });
+  const handleRecordCommissionPayment = () => {
+    if (!selectedPartenaire) return;
+    const restant = selectedPartenaire.commissionRestant;
+    const normalized = paymentMontant.trim().replace(/\s/g, "").replace(",", ".");
+    const parsed = parseFloat(normalized);
+    if (isNaN(parsed) || parsed <= 0) {
+      toast({
+        variant: "destructive",
+        title: "Montant invalide",
+        description: "Indiquez un montant en FCFA supérieur à zéro.",
+      });
+      return;
+    }
+    const montant = Math.round(parsed);
+    if (montant > restant) {
+      toast({
+        variant: "destructive",
+        title: "Montant trop élevé",
+        description: `Le reste à payer est de ${formatXOF(restant)}.`,
+      });
+      return;
+    }
+
+    recordCommissionPayment.mutate(
+      { partenaire: selectedPartenaire, montant },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Versement enregistré",
+            description: `Paiement de ${formatXOF(montant)} pour ${selectedPartenaire.nom}.`,
+          });
+          setSelectedPartenaire(null);
+        },
+        onError: (err) => {
+          const message =
+            err instanceof Error ? err.message : "Impossible d'enregistrer le versement.";
+          toast({
+            variant: "destructive",
+            title: "Erreur",
+            description: message,
+          });
+        },
+      }
+    );
   };
 
   if (isLoading) {
@@ -372,10 +410,17 @@ export default function Partenaires() {
               render: (item: PartenaireWithStats) => <span className="font-medium">{formatXOF(item.commissionDue)}</span>
             },
             { 
+              key: "commissionPayee", 
+              header: "Commission payée",
+              render: (item: PartenaireWithStats) => (
+                <span className="font-medium text-success">{formatXOF(item.commissionPayee)}</span>
+              )
+            },
+            { 
               key: "statut", 
               header: "Statut",
               render: (item: PartenaireWithStats) => {
-                const reste = item.commissionDue - item.commissionPayee;
+                const reste = item.commissionRestant;
                 if (reste === 0 && item.commissionDue > 0) {
                   return <StatusBadge variant="success">Payé</StatusBadge>;
                 }
@@ -447,7 +492,7 @@ export default function Partenaires() {
           {selectedPartenaire && (
             <div className="space-y-6 py-4">
               {(() => {
-                const restant = selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee;
+                const restant = selectedPartenaire.commissionRestant;
                 const isPaye = restant <= 0 && selectedPartenaire.commissionDue > 0;
 
                 return (
@@ -523,6 +568,38 @@ export default function Partenaires() {
                         </div>
                       </div>
                     </div>
+
+                    {restant > 0 && (
+                      <div className="space-y-3 border-t border-border pt-4">
+                        <h4 className="text-sm font-semibold">Enregistrer un versement</h4>
+                        <div className="space-y-2">
+                          <Label htmlFor="payment-montant">Montant du versement (FCFA)</Label>
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                            <Input
+                              id="payment-montant"
+                              type="number"
+                              min={1}
+                              max={restant}
+                              value={paymentMontant}
+                              onChange={(e) => setPaymentMontant(e.target.value)}
+                              className="sm:flex-1"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0"
+                              onClick={() => setPaymentMontant(String(restant))}
+                            >
+                              Solder tout ({formatXOF(restant)})
+                            </Button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Maximum : {formatXOF(restant)}. Vous pouvez saisir un montant inférieur pour un paiement partiel.
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </>
                 );
               })()}
@@ -532,9 +609,15 @@ export default function Partenaires() {
             <Button variant="outline" onClick={() => setSelectedPartenaire(null)}>
               Fermer
             </Button>
-            {selectedPartenaire && selectedPartenaire.commissionDue - selectedPartenaire.commissionPayee > 0 && (
-              <Button onClick={() => handleMarkCommissionPayee(selectedPartenaire)}>
-                Marquer comme payé
+            {selectedPartenaire && selectedPartenaire.commissionRestant > 0 && (
+              <Button
+                onClick={handleRecordCommissionPayment}
+                disabled={recordCommissionPayment.isPending}
+              >
+                {recordCommissionPayment.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : null}
+                Enregistrer le versement
               </Button>
             )}
           </DialogFooter>

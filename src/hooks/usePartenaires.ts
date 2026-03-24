@@ -10,6 +10,8 @@ export type PartenaireWithStats = Partenaire & {
   caGenere: number;
   commissionDue: number;
   commissionPayee: number;
+  /** Reste à payer (colonne commission_restant, recalculée côté base). */
+  commissionRestant: number;
 };
 
 export function usePartenaires() {
@@ -27,19 +29,26 @@ export function usePartenaires() {
         .from("reservations")
         .select("partenaire_id, montant_total");
 
-      const partenairesWithStats: PartenaireWithStats[] = partenaires.map((partenaire: Partenaire & { commission_payee?: number | null }) => {
+      const partenairesWithStats: PartenaireWithStats[] = partenaires.map((partenaire) => {
         const partenaireReservations = reservations?.filter(r => r.partenaire_id === partenaire.id) || [];
         const caGenere = partenaireReservations.reduce((sum, r) => sum + Number(r.montant_total), 0);
         const commissionDue = partenaire.type_commission === "pourcentage"
           ? caGenere * (Number(partenaire.taux_commission) / 100)
           : partenaireReservations.length * Number(partenaire.taux_commission);
-        
+        const commissionDueRounded = Math.round(commissionDue);
+        const commissionPayee = Number(partenaire.commission_payee ?? 0);
+        const commissionRestant =
+          partenaire.commission_restant != null
+            ? Math.max(0, Number(partenaire.commission_restant))
+            : Math.max(0, commissionDueRounded - commissionPayee);
+
         return {
           ...partenaire,
           reservations: partenaireReservations.length,
           caGenere,
-          commissionDue: Math.round(commissionDue),
-          commissionPayee: Number(partenaire.commission_payee ?? 0),
+          commissionDue: commissionDueRounded,
+          commissionPayee,
+          commissionRestant,
         };
       });
 
@@ -70,14 +79,34 @@ export function useCreatePartenaire() {
   });
 }
 
-export function useMarkCommissionPayee() {
+/** Enregistre un versement partiel ou total : commission_payee += montant (plafonné à commissionDue). */
+export function useRecordCommissionPayment() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (partenaire: PartenaireWithStats) => {
+    mutationFn: async ({
+      partenaire,
+      montant,
+    }: {
+      partenaire: PartenaireWithStats;
+      montant: number;
+    }) => {
+      const roundedMontant = Math.round(montant);
+      if (roundedMontant <= 0) {
+        throw new Error("Le montant doit être positif.");
+      }
+      const restant = partenaire.commissionRestant;
+      if (roundedMontant > restant) {
+        throw new Error("Le montant dépasse le reste à payer.");
+      }
+      const newPayee = Math.min(
+        partenaire.commissionPayee + roundedMontant,
+        partenaire.commissionDue
+      );
+
       const { data, error } = await supabase
         .from("partenaires")
-        .update({ commission_payee: partenaire.commissionDue } as any)
+        .update({ commission_payee: Math.round(newPayee) })
         .eq("id", partenaire.id)
         .select()
         .single();
