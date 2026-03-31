@@ -4,6 +4,7 @@ import { Tables, TablesInsert } from "@/integrations/supabase/types";
 
 export type Partenaire = Tables<"partenaires">;
 export type PartenaireInsert = Omit<TablesInsert<"partenaires">, "user_id">;
+export type PartenaireCommissionPaiement = Tables<"partenaire_commission_paiements">;
 
 export type PartenaireWithStats = Partenaire & {
   reservations: number;
@@ -79,7 +80,26 @@ export function useCreatePartenaire() {
   });
 }
 
-/** Enregistre un versement partiel ou total : commission_payee += montant (plafonné à commissionDue). */
+export function usePartenaireCommissionPaiements(partenaireId: string | null) {
+  return useQuery({
+    queryKey: ["partenaire_commission_paiements", partenaireId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("partenaire_commission_paiements")
+        .select("id, montant, commentaire, created_at")
+        .eq("partenaire_id", partenaireId!)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as Pick<
+        PartenaireCommissionPaiement,
+        "id" | "montant" | "commentaire" | "created_at"
+      >[];
+    },
+    enabled: !!partenaireId,
+  });
+}
+
+/** Enregistre un versement (historique + commission_payee) via RPC transactionnelle. */
 export function useRecordCommissionPayment() {
   const queryClient = useQueryClient();
 
@@ -87,9 +107,11 @@ export function useRecordCommissionPayment() {
     mutationFn: async ({
       partenaire,
       montant,
+      commentaire,
     }: {
       partenaire: PartenaireWithStats;
       montant: number;
+      commentaire?: string | null;
     }) => {
       const roundedMontant = Math.round(montant);
       if (roundedMontant <= 0) {
@@ -99,23 +121,23 @@ export function useRecordCommissionPayment() {
       if (roundedMontant > restant) {
         throw new Error("Le montant dépasse le reste à payer.");
       }
-      const newPayee = Math.min(
-        partenaire.commissionPayee + roundedMontant,
-        partenaire.commissionDue
-      );
 
-      const { data, error } = await supabase
-        .from("partenaires")
-        .update({ commission_payee: Math.round(newPayee) })
-        .eq("id", partenaire.id)
-        .select()
-        .single();
+      const { data, error } = await supabase.rpc("enregistrer_paiement_commission_partenaire", {
+        p_partenaire_id: partenaire.id,
+        p_montant: roundedMontant,
+        p_commentaire: commentaire?.trim() || null,
+      });
 
-      if (error) throw error;
+      if (error) {
+        throw new Error(error.message || "Impossible d'enregistrer le versement.");
+      }
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["partenaires"] });
+      queryClient.invalidateQueries({
+        queryKey: ["partenaire_commission_paiements", variables.partenaire.id],
+      });
     },
   });
 }

@@ -323,6 +323,33 @@ export type Database = {
         }
         Relationships: []
       }
+      partenaire_commission_paiements: {
+        Row: {
+          commentaire: string | null
+          created_at: string
+          id: string
+          montant: number
+          partenaire_id: string
+          user_id: string | null
+        }
+        Insert: {
+          commentaire?: string | null
+          created_at?: string
+          id?: string
+          montant: number
+          partenaire_id: string
+          user_id?: string | null
+        }
+        Update: {
+          commentaire?: string | null
+          created_at?: string
+          id?: string
+          montant?: number
+          partenaire_id?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       partenaires: {
         Row: {
           commission_payee: number
@@ -572,6 +599,14 @@ export type Database = {
       can_access_user_data: {
         Args: { _data_owner_id: string }
         Returns: boolean
+      }
+      enregistrer_paiement_commission_partenaire: {
+        Args: {
+          p_commentaire?: string | null
+          p_montant: number
+          p_partenaire_id: string
+        }
+        Returns: string
       }
       get_organization_owner: { Args: { _user_id: string }; Returns: string }
       get_residence_owner: { Args: { residence_uuid: string }; Returns: string }

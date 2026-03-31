@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +43,7 @@ import {
   Trash2
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { usePartenaires, useCreatePartenaire, useUpdatePartenaire, useDeletePartenaire, useRecordCommissionPayment, PartenaireWithStats } from "@/hooks/usePartenaires";
+import { usePartenaires, useCreatePartenaire, useUpdatePartenaire, useDeletePartenaire, useRecordCommissionPayment, usePartenaireCommissionPaiements, PartenaireWithStats } from "@/hooks/usePartenaires";
 import { formatXOF } from "@/lib/currency";
 import { useRolePermissions } from "@/hooks/useRolePermissions";
 import { PasswordConfirmationDialog } from "@/components/ui/password-confirmation-dialog";
@@ -77,12 +78,14 @@ export default function Partenaires() {
     taux_commission: "",
   });
   const [paymentMontant, setPaymentMontant] = useState("");
+  const [paymentComment, setPaymentComment] = useState("");
 
   const { data: partenaires, isLoading } = usePartenaires();
   const createPartenaire = useCreatePartenaire();
   const updatePartenaire = useUpdatePartenaire();
   const deletePartenaire = useDeletePartenaire();
   const recordCommissionPayment = useRecordCommissionPayment();
+  const commissionPaiementsQuery = usePartenaireCommissionPaiements(selectedPartenaire?.id ?? null);
   const { permissions } = useRolePermissions();
 
   const totalCA = partenaires?.reduce((sum, p) => sum + p.caGenere, 0) || 0;
@@ -99,10 +102,12 @@ export default function Partenaires() {
   useEffect(() => {
     if (!selectedPartenaire) {
       setPaymentMontant("");
+      setPaymentComment("");
       return;
     }
     const restant = selectedPartenaire.commissionRestant;
     setPaymentMontant(restant > 0 ? String(restant) : "");
+    setPaymentComment("");
   }, [selectedPartenaire]);
 
   const handleAddPartenaire = async () => {
@@ -199,7 +204,11 @@ export default function Partenaires() {
     }
 
     recordCommissionPayment.mutate(
-      { partenaire: selectedPartenaire, montant },
+      {
+        partenaire: selectedPartenaire,
+        montant,
+        commentaire: paymentComment.trim() || null,
+      },
       {
         onSuccess: () => {
           toast({
@@ -485,7 +494,7 @@ export default function Partenaires() {
 
       {/* Partner Detail Dialog */}
       <Dialog open={!!selectedPartenaire} onOpenChange={() => setSelectedPartenaire(null)}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Détails du partenaire</DialogTitle>
           </DialogHeader>
@@ -569,6 +578,41 @@ export default function Partenaires() {
                       </div>
                     </div>
 
+                    <div className="space-y-3 border-t border-border pt-4">
+                      <h4 className="text-sm font-semibold">Historique des versements</h4>
+                      {commissionPaiementsQuery.isLoading ? (
+                        <div className="flex justify-center py-6">
+                          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : !commissionPaiementsQuery.data?.length ? (
+                        <p className="text-sm text-muted-foreground">Aucun versement enregistré.</p>
+                      ) : (
+                        <ul className="max-h-48 space-y-2 overflow-y-auto rounded-md border border-border p-3 text-sm">
+                          {commissionPaiementsQuery.data.map((row) => (
+                            <li
+                              key={row.id}
+                              className="border-b border-border/60 pb-2 last:border-0 last:pb-0"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="font-medium text-success">
+                                  {formatXOF(Number(row.montant))}
+                                </span>
+                                <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
+                                  {new Date(row.created_at).toLocaleString("fr-FR", {
+                                    dateStyle: "short",
+                                    timeStyle: "short",
+                                  })}
+                                </span>
+                              </div>
+                              {row.commentaire ? (
+                                <p className="text-xs text-muted-foreground mt-1">{row.commentaire}</p>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
                     {restant > 0 && (
                       <div className="space-y-3 border-t border-border pt-4">
                         <h4 className="text-sm font-semibold">Enregistrer un versement</h4>
@@ -597,6 +641,17 @@ export default function Partenaires() {
                           <p className="text-xs text-muted-foreground">
                             Maximum : {formatXOF(restant)}. Vous pouvez saisir un montant inférieur pour un paiement partiel.
                           </p>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="payment-comment">Note (optionnel)</Label>
+                          <Textarea
+                            id="payment-comment"
+                            placeholder="Référence virement, commentaire…"
+                            value={paymentComment}
+                            onChange={(e) => setPaymentComment(e.target.value)}
+                            rows={2}
+                            className="resize-none"
+                          />
                         </div>
                       </div>
                     )}
