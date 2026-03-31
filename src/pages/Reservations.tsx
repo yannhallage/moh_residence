@@ -198,8 +198,19 @@ export default function Reservations() {
   }, [reservations, search, statusFilter, logementFilter, dateRange]);
 
   const handleCreateReservation = async () => {
-    if (!reservationForm.client_id || !reservationForm.logement_id || !reservationForm.date_entree || !reservationForm.date_sortie || !reservationForm.prix_journalier) {
-      toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir tous les champs obligatoires." });
+    const champsManquants: string[] = [];
+    if (!reservationForm.client_id) champsManquants.push("Client");
+    if (!reservationForm.logement_id) champsManquants.push("Logement");
+    if (!reservationForm.date_entree) champsManquants.push("Date d'entrée");
+    if (!reservationForm.date_sortie) champsManquants.push("Date de sortie");
+    if (!reservationForm.prix_journalier) champsManquants.push("Prix journalier");
+
+    if (champsManquants.length > 0) {
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: `Champ(s) obligatoire(s) manquant(s) : ${champsManquants.join(", ")}.`,
+      });
       return;
     }
 
@@ -567,7 +578,7 @@ export default function Reservations() {
                 <Label>Client *</Label>
                 <Select 
                   value={reservationForm.client_id}
-                  onValueChange={(value) => setReservationForm({ ...reservationForm, client_id: value })}
+                  onValueChange={(value) => setReservationForm((prev) => ({ ...prev, client_id: value }))}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner un client" />
@@ -583,7 +594,7 @@ export default function Reservations() {
                 <Label>Logement *</Label>
                 <Select 
                   value={reservationForm.logement_id}
-                  onValueChange={(value) => setReservationForm({ ...reservationForm, logement_id: value })}
+                  onValueChange={(value) => setReservationForm((prev) => ({ ...prev, logement_id: value }))}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner un logement" />
@@ -602,7 +613,7 @@ export default function Reservations() {
                     id="entree" 
                     type="date"
                     value={reservationForm.date_entree}
-                    onChange={(e) => setReservationForm({ ...reservationForm, date_entree: e.target.value })}
+                    onChange={(e) => setReservationForm((prev) => ({ ...prev, date_entree: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-2">
@@ -611,7 +622,7 @@ export default function Reservations() {
                     id="sortie" 
                     type="date"
                     value={reservationForm.date_sortie}
-                    onChange={(e) => setReservationForm({ ...reservationForm, date_sortie: e.target.value })}
+                    onChange={(e) => setReservationForm((prev) => ({ ...prev, date_sortie: e.target.value }))}
                   />
                 </div>
               </div>
@@ -619,7 +630,7 @@ export default function Reservations() {
                 <Label>Partenaire (optionnel)</Label>
                 <Select 
                   value={reservationForm.partenaire_id}
-                  onValueChange={(value) => setReservationForm({ ...reservationForm, partenaire_id: value })}
+                  onValueChange={(value) => setReservationForm((prev) => ({ ...prev, partenaire_id: value }))}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner un partenaire" />
@@ -640,7 +651,7 @@ export default function Reservations() {
                     min="0"
                     placeholder="Ex: 25000"
                     value={reservationForm.prix_journalier}
-                    onChange={(e) => setReservationForm({ ...reservationForm, prix_journalier: e.target.value })}
+                    onChange={(e) => setReservationForm((prev) => ({ ...prev, prix_journalier: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-2">
@@ -651,7 +662,7 @@ export default function Reservations() {
                     min="0"
                     placeholder="Ex: 10000"
                     value={reservationForm.montant_avance}
-                    onChange={(e) => setReservationForm({ ...reservationForm, montant_avance: e.target.value })}
+                    onChange={(e) => setReservationForm((prev) => ({ ...prev, montant_avance: e.target.value }))}
                   />
                 </div>
               </div>

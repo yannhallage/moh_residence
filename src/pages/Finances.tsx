@@ -182,8 +182,9 @@ export default function Finances() {
   }, [entrees, dateRange, searchEntree, paymentStatusFilter]);
 
   const filteredDepenses = useMemo(() => {
-    const dateFiltered = filterByDateRange(depenses);
-    return dateFiltered.filter(d => 
+    if (!depenses) return [];
+
+    return depenses.filter(d =>
       d.categorie.toLowerCase().includes(searchDepense.toLowerCase()) ||
       (d.residences?.nom?.toLowerCase().includes(searchDepense.toLowerCase()) || false)
     );
@@ -194,6 +195,7 @@ export default function Finances() {
   const resultatNet = totalEntrees - totalDepenses;
 
   const handleAddEntree = async () => {
+    console.log(entreeForm.montant)
     if (!entreeForm.montant || !entreeForm.date) {
       toast({ variant: "destructive", title: "Erreur", description: "Veuillez remplir les champs obligatoires." });
       return;
